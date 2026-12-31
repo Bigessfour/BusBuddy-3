@@ -125,7 +125,7 @@ public sealed class BlazorAuthFlowIntegrationTests
         await countLocator.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
 
         await page.WaitForFunctionAsync(
-            "(() => { const el = document.querySelector('[data-testid=\"student-row-count\"]'); return el && el.textContent !== '0'; })()",
+            "() => { const el = document.querySelector('[data-testid=\"student-row-count\"]'); return el && el.textContent !== '0'; }",
             null,
             new PageWaitForFunctionOptions { Timeout = 30_000 });
 
