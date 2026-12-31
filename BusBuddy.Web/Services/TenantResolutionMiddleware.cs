@@ -2,6 +2,7 @@ using BusBuddy.Core.Data;
 using BusBuddy.Core.Utilities;
 using BusBuddy.Core.MultiTenancy;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace BusBuddy.Web.Services;
 
@@ -19,16 +20,45 @@ public sealed class TenantResolutionMiddleware(
             if (segments.Length >= 2)
             {
                 var slug = segments[1];
-                var optionsBuilder = new DbContextOptionsBuilder<BusBuddyDbContext>();
-                optionsBuilder.UseBusBuddyPostgres(connectionString.Value);
-                await using var db = new BusBuddyDbContext(optionsBuilder.Options, LegacyTenantContext.Instance);
-                db.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
-                var tenant = await db.Tenants.AsNoTracking()
-                    .FirstOrDefaultAsync(t => t.Slug == slug, http.RequestAborted);
-                if (tenant is not null && string.Equals(tenant.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                http.Items[TenantResolutionHttpItems.SlugKey] = slug;
+
+                try
                 {
-                    tenantContext.SetTenant(tenant.Id);
-                    http.Items["TenantSlug"] = slug;
+                    var optionsBuilder = new DbContextOptionsBuilder<BusBuddyDbContext>();
+                    optionsBuilder.UseBusBuddyPostgres(connectionString.Value);
+                    await using var db = new BusBuddyDbContext(optionsBuilder.Options, LegacyTenantContext.Instance);
+                    db.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
+                    var tenant = await db.Tenants.AsNoTracking()
+                        .FirstOrDefaultAsync(t => t.Slug == slug, http.RequestAborted);
+                    if (tenant is not null && string.Equals(tenant.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                    {
+                        tenantContext.SetTenant(tenant.Id);
+                        http.Items[TenantResolutionHttpItems.StatusKey] = TenantResolutionStatus.Resolved;
+                    }
+                    else
+                    {
+                        http.Items[TenantResolutionHttpItems.StatusKey] = TenantResolutionStatus.Unavailable;
+                    }
+                }
+                catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UndefinedTable)
+                {
+                    http.Items[TenantResolutionHttpItems.StatusKey] = TenantResolutionStatus.DatabaseNotReady;
+                }
+                catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UndefinedColumn)
+                {
+                    http.Items[TenantResolutionHttpItems.StatusKey] = TenantResolutionStatus.DatabaseNotReady;
+                }
+                catch (PostgresException)
+                {
+                    http.Items[TenantResolutionHttpItems.StatusKey] = TenantResolutionStatus.DatabaseNotReady;
+                }
+                catch (NpgsqlException)
+                {
+                    http.Items[TenantResolutionHttpItems.StatusKey] = TenantResolutionStatus.DatabaseNotReady;
+                }
+                catch (Exception)
+                {
+                    http.Items[TenantResolutionHttpItems.StatusKey] = TenantResolutionStatus.DatabaseNotReady;
                 }
             }
         }
