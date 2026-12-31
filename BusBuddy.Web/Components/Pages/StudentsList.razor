@@ -1,11 +1,12 @@
-@page "/t/lamar-re2/students"
+@page "/t/{TenantSlug}/students"
 @rendermode InteractiveServer
 @attribute [Authorize]
 @using BusBuddy.Core.Data
 @using BusBuddy.Core.Models
 @inject BusBuddyDbContext Db
 @inject TenantBindingService TenantBinding
-@using BusBuddy.Web.Services
+
+<TenantInteractiveBinder />
 
 <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
     <div class="flex-1 max-w-md">
@@ -26,12 +27,14 @@
 </SfGrid>
 
 @code {
+    [Parameter] public string TenantSlug { get; set; } = string.Empty;
+
     private string _search = string.Empty;
     private List<StudentRow> _rows = new();
 
     protected override async Task OnInitializedAsync()
     {
-        await TenantBinding.TryBindAuthenticatedMemberAsync("lamar-re2");
+        await TenantBinding.TryBindAuthenticatedMemberAsync(TenantSlug);
         await ReloadAsync();
     }
 

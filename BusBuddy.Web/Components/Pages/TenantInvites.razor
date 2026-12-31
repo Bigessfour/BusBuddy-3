@@ -1,4 +1,4 @@
-@page "/t/lamar-re2/invites"
+@page "/t/{TenantSlug}/invites"
 @rendermode InteractiveServer
 @attribute [Authorize]
 @using BusBuddy.Core.Identity
@@ -8,8 +8,12 @@
 @using System.Security.Claims
 @inject InviteService Invites
 @inject TenantAuthorizationService TenantAuth
+@inject TenantBindingService TenantBinding
+@inject ScopedTenantContext TenantContext
 @inject AuthenticationStateProvider AuthState
 @inject NavigationManager Navigation
+
+<TenantInteractiveBinder />
 
 @if (!_authorized)
 {
@@ -78,8 +82,9 @@ else
 }
 
 @code {
-    private static readonly Guid LamarTenantId = TenantIds.LamarRe2;
+    [Parameter] public string TenantSlug { get; set; } = string.Empty;
 
+    private Guid _tenantId;
     private bool _authorized;
     private string? _userId;
     private string? _createError;
@@ -97,7 +102,15 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        _authorized = await TenantAuth.CanManageInvitesAsync(LamarTenantId);
+        if (!await TenantBinding.TryBindAuthenticatedMemberAsync(TenantSlug)
+            || TenantContext.TenantId is not Guid tenantId)
+        {
+            _authorized = false;
+            return;
+        }
+
+        _tenantId = tenantId;
+        _authorized = await TenantAuth.CanManageInvitesAsync(_tenantId);
         if (!_authorized)
         {
             return;
@@ -110,7 +123,7 @@ else
 
     private async Task ReloadAsync()
     {
-        var invites = await Invites.ListInvitesForTenantAsync(LamarTenantId);
+        var invites = await Invites.ListInvitesForTenantAsync(_tenantId);
         var now = DateTimeOffset.UtcNow;
         _rows = invites.Select(i => new InviteRow
         {
@@ -137,7 +150,7 @@ else
 
         var invite = await Invites.CreateInviteAsync(
             _create.Email,
-            LamarTenantId,
+            _tenantId,
             _create.Role,
             _userId);
         var baseUri = Navigation.BaseUri.TrimEnd('/');
@@ -148,7 +161,7 @@ else
 
     private async Task RevokeAsync(Guid id)
     {
-        await Invites.RevokeInviteAsync(id, LamarTenantId);
+        await Invites.RevokeInviteAsync(id, _tenantId);
         await ReloadAsync();
     }
 

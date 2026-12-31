@@ -4,8 +4,10 @@ using BusBuddy.Core.Data;
 using BusBuddy.Core.Models;
 using BusBuddy.Core.MultiTenancy;
 using FluentAssertions;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Playwright;
 using NUnit.Framework;
 
 namespace BusBuddy.Web.Tests;
@@ -16,6 +18,18 @@ namespace BusBuddy.Web.Tests;
 [Category("Integration")]
 public sealed class BlazorAuthFlowIntegrationTests
 {
+    private const string SeededTenantSlug = "lamar-re2";
+
+    [OneTimeSetUp]
+    public void InstallPlaywrightBrowsers()
+    {
+        var exit = Microsoft.Playwright.Program.Main(new[] { "install", "chromium" });
+        if (exit != 0)
+        {
+            Assert.Inconclusive("Playwright chromium install failed.");
+        }
+    }
+
     private static readonly Regex AntiforgeryRegex = new(
         "<input[^>]*name=\"(?<name>[^\"]+)\"[^>]*value=\"(?<value>[^\"]+)\"[^>]*/>",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -36,7 +50,7 @@ public sealed class BlazorAuthFlowIntegrationTests
         var password = $"Pw-{Guid.NewGuid():N}!aA1";
         Environment.SetEnvironmentVariable("BOOTSTRAP_ADMIN_EMAIL", email);
         Environment.SetEnvironmentVariable("BOOTSTRAP_ADMIN_PASSWORD", password);
-        Environment.SetEnvironmentVariable("BOOTSTRAP_TENANT_SLUG", "lamar-re2");
+        Environment.SetEnvironmentVariable("BOOTSTRAP_TENANT_SLUG", SeededTenantSlug);
 
         var dataProtectionDir = Path.Combine(Path.GetTempPath(), "busbuddy-auth-ci", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dataProtectionDir);
@@ -49,14 +63,14 @@ public sealed class BlazorAuthFlowIntegrationTests
             HandleCookies = true,
         });
 
-        await SignInAsync(client, email, password, "/t/lamar-re2/dashboard");
+        await SignInAsync(client, email, password, $"/t/{SeededTenantSlug}/dashboard");
 
         foreach (var path in new[]
                  {
-                     "/t/lamar-re2/dashboard",
-                     "/t/lamar-re2/students",
-                     "/t/lamar-re2/map",
-                     "/t/lamar-re2/invites",
+                     $"/t/{SeededTenantSlug}/dashboard",
+                     $"/t/{SeededTenantSlug}/students",
+                     $"/t/{SeededTenantSlug}/map",
+                     $"/t/{SeededTenantSlug}/invites",
                  })
         {
             var page = await client.GetAsync(path);
@@ -70,7 +84,7 @@ public sealed class BlazorAuthFlowIntegrationTests
     }
 
     [Test]
-    public async Task Students_grid_keeps_tenant_rows_after_tenant_cookie_and_blazor_bind()
+    public async Task Students_grid_shows_rows_after_interactive_circuit_loads()
     {
         var connectionString = RequirePostgresConnectionString();
         await using var db = await CreateFreshDatabaseAsync(connectionString);
@@ -81,51 +95,58 @@ public sealed class BlazorAuthFlowIntegrationTests
         var password = $"Pw-{Guid.NewGuid():N}!aA1";
         Environment.SetEnvironmentVariable("BOOTSTRAP_ADMIN_EMAIL", email);
         Environment.SetEnvironmentVariable("BOOTSTRAP_ADMIN_PASSWORD", password);
-        Environment.SetEnvironmentVariable("BOOTSTRAP_TENANT_SLUG", "lamar-re2");
+        Environment.SetEnvironmentVariable("BOOTSTRAP_TENANT_SLUG", SeededTenantSlug);
 
         var dataProtectionDir = Path.Combine(Path.GetTempPath(), "busbuddy-auth-ci", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dataProtectionDir);
         Environment.SetEnvironmentVariable("BUSBUDDY_DATA_PROTECTION_KEYS_PATH", dataProtectionDir);
 
-        await using var factory = CreateFactory(connectionString, dataProtectionDir);
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions
-        {
-            AllowAutoRedirect = true,
-            HandleCookies = true,
-        });
+        var listenPort = Random.Shared.Next(5500, 64000);
+        var baseAddress = $"http://127.0.0.1:{listenPort}";
 
-        await SignInAsync(client, email, password, "/t/lamar-re2/students");
+        await using var factory = new KestrelWebApplicationFactory { ListenUrl = baseAddress }
+            .WithWebHostBuilder(builder => ConfigureBuilder(builder, connectionString, dataProtectionDir));
 
-        var studentsHtml = await (await client.GetAsync("/t/lamar-re2/students")).Content.ReadAsStringAsync();
-        studentsHtml.Should().Contain("CI-1001", "prerender should list seeded students when tenant is resolved");
+        _ = factory.Server;
 
-        var beforeBlazor = await client.GetAsync("/test/tenant-students-sample");
-        beforeBlazor.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await beforeBlazor.Content.ReadAsStringAsync()).Should().Contain("CI-1001");
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
+        await using var context = await browser.NewContextAsync();
+        var page = await context.NewPageAsync();
 
-        using var blazorProbe = new HttpRequestMessage(HttpMethod.Get, "/_blazor/initializers");
-        blazorProbe.Headers.Referrer = new Uri(client.BaseAddress!, "/t/lamar-re2/students");
-        var blazorResponse = await client.SendAsync(blazorProbe);
-        blazorResponse.StatusCode.Should().NotBe(HttpStatusCode.Redirect);
+        await page.GotoAsync($"{baseAddress}/account/signin");
+        await page.FillAsync("input[name='email']", email);
+        await page.FillAsync("input[name='password']", password);
+        await page.ClickAsync("button[type='submit']");
+        await page.WaitForURLAsync($"**/{SeededTenantSlug}/**");
 
-        var afterBlazor = await client.GetAsync("/test/tenant-students-sample");
-        afterBlazor.StatusCode.Should().Be(HttpStatusCode.OK);
-        var sampleJson = await afterBlazor.Content.ReadAsStringAsync();
-        sampleJson.Should().Contain("CI-1001", "tenant cookie + binding should survive Blazor circuit HTTP");
+        await page.GotoAsync($"{baseAddress}/t/{SeededTenantSlug}/students");
+        var countLocator = page.Locator("[data-testid='student-row-count']");
+        await countLocator.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
 
-        studentsHtml.Should().Contain("data-testid=\"student-row-count\"", "students page exposes row count for diagnostics");
-        studentsHtml.Should().NotContain(">0 loaded<", "prerender should load more than zero seeded rows");
+        await page.WaitForFunctionAsync(
+            "(() => { const el = document.querySelector('[data-testid=\"student-row-count\"]'); return el && el.textContent !== '0'; })()",
+            null,
+            new PageWaitForFunctionOptions { Timeout = 30_000 });
+
+        var countText = await countLocator.InnerTextAsync();
+        int.Parse(countText).Should().BeGreaterThan(0, "interactive circuit should bind tenant and load seeded students");
+
+        var gridRows = page.Locator(".e-gridcontent .e-row");
+        await gridRows.First.WaitForAsync(new LocatorWaitForOptions { Timeout = 30_000 });
+        (await gridRows.CountAsync()).Should().BeGreaterThan(0);
+    }
+
+    private static void ConfigureBuilder(IWebHostBuilder builder, string connectionString, string dataProtectionDir)
+    {
+        builder.UseSetting("ConnectionStrings:BusBuddy", connectionString);
+        builder.UseSetting("BusBuddy:DataProtectionKeysPath", dataProtectionDir);
+        builder.UseSetting("BusBuddy:UseHttpsRedirection", "false");
     }
 
     private static WebApplicationFactory<Program> CreateFactory(string connectionString, string dataProtectionDir) =>
         new WebApplicationFactory<Program>()
-            .WithWebHostBuilder(builder =>
-            {
-                builder.UseSetting("ConnectionStrings:BusBuddy", connectionString);
-                builder.UseSetting("BusBuddy:DataProtectionKeysPath", dataProtectionDir);
-                builder.UseSetting("BusBuddy:UseHttpsRedirection", "false");
-                builder.UseSetting("BusBuddy:ExposeTestEndpoints", "true");
-            });
+            .WithWebHostBuilder(builder => ConfigureBuilder(builder, connectionString, dataProtectionDir));
 
     private static async Task SignInAsync(HttpClient client, string email, string password, string returnUrl)
     {

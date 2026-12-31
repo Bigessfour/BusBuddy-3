@@ -1,9 +1,20 @@
+@rendermode InteractiveServer
 @using BusBuddy.Web.Services
+@implements IDisposable
 @inject NavigationManager Navigation
 @inject TenantBindingService TenantBinding
 
 @code {
     protected override async Task OnInitializedAsync()
+    {
+        Navigation.LocationChanged += OnLocationChanged;
+        await BindCurrentRouteAsync();
+    }
+
+    private async void OnLocationChanged(object? sender, LocationChangedEventArgs args) =>
+        await BindCurrentRouteAsync();
+
+    private async Task BindCurrentRouteAsync()
     {
         if (TenantBinding.TenantAlreadyBound)
         {
@@ -15,4 +26,6 @@
             await TenantBinding.TryBindAuthenticatedMemberAsync(slug);
         }
     }
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
 }

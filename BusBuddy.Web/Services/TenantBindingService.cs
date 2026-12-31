@@ -1,5 +1,6 @@
 using BusBuddy.Core.Data;
 using BusBuddy.Core.MultiTenancy;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
@@ -7,12 +8,12 @@ namespace BusBuddy.Web.Services;
 
 /// <summary>
 /// Binds <see cref="ScopedTenantContext"/> for authenticated members (fail closed otherwise).
-/// Used from HTTP middleware for Blazor circuits and from tenant layout for interactive pages.
 /// </summary>
 public sealed class TenantBindingService(
     ScopedTenantContext tenantContext,
     Func<BusBuddyDbContext> adminDbFactory,
-    IHttpContextAccessor httpContextAccessor)
+    IHttpContextAccessor httpContextAccessor,
+    AuthenticationStateProvider authenticationStateProvider)
 {
     public const string ActiveTenantSlugCookie = "busbuddy.tenant.slug";
 
@@ -32,7 +33,7 @@ public sealed class TenantBindingService(
             return false;
         }
 
-        var userId = httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var userId = await ResolveAuthenticatedUserIdAsync(cancellationToken);
         if (string.IsNullOrEmpty(userId))
         {
             return false;
@@ -59,6 +60,27 @@ public sealed class TenantBindingService(
 
         tenantContext.SetTenant(tenant.Id);
         return true;
+    }
+
+    private async Task<string?> ResolveAuthenticatedUserIdAsync(CancellationToken cancellationToken)
+    {
+        var httpUser = httpContextAccessor.HttpContext?.User;
+        if (httpUser?.Identity?.IsAuthenticated == true)
+        {
+            var fromHttp = httpUser.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!string.IsNullOrEmpty(fromHttp))
+            {
+                return fromHttp;
+            }
+        }
+
+        var state = await authenticationStateProvider.GetAuthenticationStateAsync();
+        if (state.User.Identity?.IsAuthenticated != true)
+        {
+            return null;
+        }
+
+        return state.User.FindFirstValue(ClaimTypes.NameIdentifier);
     }
 
     public void RememberSlugCookie(HttpContext http, string slug)
