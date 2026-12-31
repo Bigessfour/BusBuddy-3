@@ -17,6 +17,9 @@ public sealed class TenantBindingService(
 {
     public const string ActiveTenantSlugCookie = "busbuddy.tenant.slug";
 
+    private readonly SemaphoreSlim _bindGate = new(1, 1);
+    private int _bindEpoch;
+
     public async Task<bool> TryBindAuthenticatedMemberAsync(
         string slug,
         CancellationToken cancellationToken = default)
@@ -26,49 +29,96 @@ public sealed class TenantBindingService(
             return false;
         }
 
-        if (tenantContext.TenantId is Guid boundId)
+        var epoch = Interlocked.Increment(ref _bindEpoch);
+        await _bindGate.WaitAsync(cancellationToken);
+        try
         {
-            await using var checkDb = adminDbFactory();
-            checkDb.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
-            var boundSlug = await checkDb.Tenants.AsNoTracking()
-                .Where(t => t.Id == boundId)
-                .Select(t => t.Slug)
-                .FirstOrDefaultAsync(cancellationToken);
-            if (string.Equals(boundSlug, slug, StringComparison.OrdinalIgnoreCase))
+            if (!IsCurrentBind(epoch))
             {
-                return true;
+                return await IsCurrentlyBoundToSlugAsync(slug, cancellationToken);
             }
 
-            tenantContext.Clear();
-        }
+            if (tenantContext.TenantId is Guid boundId)
+            {
+                var boundSlug = await LookupSlugAsync(boundId, cancellationToken);
+                if (string.Equals(boundSlug, slug, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
 
-        var userId = await ResolveAuthenticatedUserIdAsync(cancellationToken);
-        if (string.IsNullOrEmpty(userId))
+                if (!IsCurrentBind(epoch))
+                {
+                    return await IsCurrentlyBoundToSlugAsync(slug, cancellationToken);
+                }
+
+                tenantContext.Clear();
+            }
+
+            var userId = await ResolveAuthenticatedUserIdAsync(cancellationToken);
+            if (string.IsNullOrEmpty(userId))
+            {
+                return false;
+            }
+
+            if (!IsCurrentBind(epoch))
+            {
+                return await IsCurrentlyBoundToSlugAsync(slug, cancellationToken);
+            }
+
+            await using var db = adminDbFactory();
+            db.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
+
+            var tenant = await db.Tenants.AsNoTracking()
+                .FirstOrDefaultAsync(
+                    t => t.Slug == slug && t.Status == "Active",
+                    cancellationToken);
+            if (tenant is null)
+            {
+                return false;
+            }
+
+            var hasMembership = await db.TenantMemberships.AsNoTracking()
+                .AnyAsync(m => m.TenantId == tenant.Id && m.UserId == userId, cancellationToken);
+            if (!hasMembership)
+            {
+                return false;
+            }
+
+            if (!IsCurrentBind(epoch))
+            {
+                return await IsCurrentlyBoundToSlugAsync(slug, cancellationToken);
+            }
+
+            tenantContext.SetTenant(tenant.Id);
+            return true;
+        }
+        finally
+        {
+            _bindGate.Release();
+        }
+    }
+
+    private bool IsCurrentBind(int epoch) => epoch == Volatile.Read(ref _bindEpoch);
+
+    private async Task<string?> LookupSlugAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        await using var checkDb = adminDbFactory();
+        checkDb.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
+        return await checkDb.Tenants.AsNoTracking()
+            .Where(t => t.Id == tenantId)
+            .Select(t => t.Slug)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    private async Task<bool> IsCurrentlyBoundToSlugAsync(string slug, CancellationToken cancellationToken)
+    {
+        if (tenantContext.TenantId is not Guid boundId)
         {
             return false;
         }
 
-        await using var db = adminDbFactory();
-        db.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
-
-        var tenant = await db.Tenants.AsNoTracking()
-            .FirstOrDefaultAsync(
-                t => t.Slug == slug && t.Status == "Active",
-                cancellationToken);
-        if (tenant is null)
-        {
-            return false;
-        }
-
-        var hasMembership = await db.TenantMemberships.AsNoTracking()
-            .AnyAsync(m => m.TenantId == tenant.Id && m.UserId == userId, cancellationToken);
-        if (!hasMembership)
-        {
-            return false;
-        }
-
-        tenantContext.SetTenant(tenant.Id);
-        return true;
+        var boundSlug = await LookupSlugAsync(boundId, cancellationToken);
+        return string.Equals(boundSlug, slug, StringComparison.OrdinalIgnoreCase);
     }
 
     private async Task<string?> ResolveAuthenticatedUserIdAsync(CancellationToken cancellationToken)

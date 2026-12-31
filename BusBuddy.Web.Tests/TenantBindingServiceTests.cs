@@ -81,6 +81,36 @@ public sealed class TenantBindingServiceTests
     }
 
     [Test]
+    public async Task Concurrent_binds_serialize_and_keep_latest_slug()
+    {
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        const string userId = "test-user";
+        var dbName = Guid.NewGuid().ToString();
+
+        await using (var seed = CreateContext(dbName))
+        {
+            seed.Tenants.AddRange(
+                ActiveTenant(tenantA, "district-a"),
+                ActiveTenant(tenantB, "district-b"));
+            seed.TenantMemberships.AddRange(
+                Membership(userId, tenantA),
+                Membership(userId, tenantB));
+            await seed.SaveChangesAsync();
+        }
+
+        var tenantContext = new ScopedTenantContext();
+        var auth = new TestAuthenticationStateProvider(userId);
+        var service = CreateService(dbName, tenantContext, auth);
+
+        var first = service.TryBindAuthenticatedMemberAsync("district-a");
+        var second = service.TryBindAuthenticatedMemberAsync("district-b");
+        (await first).Should().BeTrue();
+        (await second).Should().BeTrue();
+        tenantContext.TenantId.Should().Be(tenantB);
+    }
+
+    [Test]
     public async Task Two_tenant_member_queries_only_bound_tenant_rows()
     {
         var tenantA = Guid.NewGuid();

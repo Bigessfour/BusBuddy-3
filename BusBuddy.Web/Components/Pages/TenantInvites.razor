@@ -13,8 +13,6 @@
 @inject AuthenticationStateProvider AuthState
 @inject NavigationManager Navigation
 
-<TenantInteractiveBinder />
-
 @if (!_authorized)
 {
     <BusBuddy.Web.Components.Account.AccessDenied />
@@ -102,6 +100,9 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
+        _lastInviteLink = null;
+        _createError = null;
+
         if (!await TenantBinding.TryBindAuthenticatedMemberAsync(TenantSlug)
             || TenantContext.TenantId is not Guid tenantId)
         {

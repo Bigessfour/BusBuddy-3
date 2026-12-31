@@ -6,8 +6,6 @@
 @inject BusBuddyDbContext Db
 @inject TenantBindingService TenantBinding
 
-<TenantInteractiveBinder />
-
 <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
     <div class="flex-1 max-w-md">
         <SfTextBox @bind-Value="_search" Placeholder="Search by number, grade, or school" Input="OnSearchInput" />
