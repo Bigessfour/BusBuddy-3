@@ -156,12 +156,19 @@ namespace BusBuddy.Core.Migrations
                 nullable: false,
                 defaultValue: new Guid("00000000-0000-0000-0000-000000000000"));
 
-            migrationBuilder.AddColumn<Guid>(
-                name: "TenantId",
-                table: "AIInsights",
-                type: "uuid",
-                nullable: false,
-                defaultValue: new Guid("00000000-0000-0000-0000-000000000000"));
+            if (MigrationSql.IsNpgsql(migrationBuilder))
+            {
+                MigrationSql.NpgsqlAddTenantIdColumnIfTableExists(migrationBuilder, "AIInsights");
+            }
+            else
+            {
+                migrationBuilder.AddColumn<Guid>(
+                    name: "TenantId",
+                    table: "AIInsights",
+                    type: "uniqueidentifier",
+                    nullable: false,
+                    defaultValue: new Guid("00000000-0000-0000-0000-000000000000"));
+            }
 
             migrationBuilder.AddColumn<Guid>(
                 name: "TenantId",
@@ -229,10 +236,23 @@ namespace BusBuddy.Core.Migrations
                     table.PrimaryKey("PK_Tenants", x => x.Id);
                 });
 
-            migrationBuilder.InsertData(
-                table: "Tenants",
-                columns: new[] { "Id", "Slug", "Name", "Status", "TimeZoneId", "MapCenterLatitude", "MapCenterLongitude", "MapZoom" },
-                values: new object[] { TenantIds.LamarRe2, "lamar-re2", "Lamar School District RE-2", "Active", "America/Denver", 38.085d, -102.621d, 12 });
+            // Data operations (InsertData/UpdateData) need the entity in the *prior* migration model, which has no Tenants/TenantId yet.
+            if (MigrationSql.IsNpgsql(migrationBuilder))
+            {
+                migrationBuilder.Sql(
+                    $"""
+                    INSERT INTO "Tenants" ("Id", "Slug", "Name", "Status", "TimeZoneId", "MapCenterLatitude", "MapCenterLongitude", "MapZoom")
+                    VALUES ('{TenantIds.LamarRe2}', 'lamar-re2', 'Lamar School District RE-2', 'Active', 'America/Denver', 38.085, -102.621, 12);
+                    """);
+            }
+            else
+            {
+                migrationBuilder.Sql(
+                    $"""
+                    INSERT INTO [Tenants] ([Id], [Slug], [Name], [Status], [TimeZoneId], [MapCenterLatitude], [MapCenterLongitude], [MapZoom])
+                    VALUES ('{TenantIds.LamarRe2}', N'lamar-re2', N'Lamar School District RE-2', N'Active', N'America/Denver', 38.085, -102.621, 12);
+                    """);
+            }
 
             migrationBuilder.CreateTable(
                 name: "AspNetRoleClaims",
@@ -390,34 +410,6 @@ namespace BusBuddy.Core.Migrations
                         onDelete: ReferentialAction.Cascade);
                 });
 
-            migrationBuilder.UpdateData(
-                table: "Drivers",
-                keyColumn: "DriverID",
-                keyValue: 1,
-                column: "TenantId",
-                value: TenantIds.LamarRe2);
-
-            migrationBuilder.UpdateData(
-                table: "Drivers",
-                keyColumn: "DriverID",
-                keyValue: 2,
-                column: "TenantId",
-                value: TenantIds.LamarRe2);
-
-            migrationBuilder.UpdateData(
-                table: "Vehicles",
-                keyColumn: "VehicleId",
-                keyValue: 1,
-                column: "TenantId",
-                value: TenantIds.LamarRe2);
-
-            migrationBuilder.UpdateData(
-                table: "Vehicles",
-                keyColumn: "VehicleId",
-                keyValue: 2,
-                column: "TenantId",
-                value: TenantIds.LamarRe2);
-
             migrationBuilder.CreateIndex(
                 name: "IX_Vehicles_TenantId",
                 table: "Vehicles",
@@ -518,10 +510,17 @@ namespace BusBuddy.Core.Migrations
                 table: "Destinations",
                 column: "TenantId");
 
-            migrationBuilder.CreateIndex(
-                name: "IX_AIInsights_TenantId",
-                table: "AIInsights",
-                column: "TenantId");
+            if (MigrationSql.IsNpgsql(migrationBuilder))
+            {
+                MigrationSql.NpgsqlCreateIndexIfTableExists(migrationBuilder, "IX_AIInsights_TenantId", "AIInsights", "TenantId");
+            }
+            else
+            {
+                migrationBuilder.CreateIndex(
+                    name: "IX_AIInsights_TenantId",
+                    table: "AIInsights",
+                    column: "TenantId");
+            }
 
             migrationBuilder.CreateIndex(
                 name: "IX_ActivityLogs_TenantId",
@@ -595,18 +594,13 @@ namespace BusBuddy.Core.Migrations
 
             if (MigrationSql.IsNpgsql(migrationBuilder))
             {
-                var lamar = TenantIds.LamarRe2;
-                foreach (var table in new[]
-                         {
-                             "Vehicles", "TripEvents", "StudentSchoolTransfers", "Students", "StudentDeletionLogs",
-                             "SchoolCalendar", "Schedules", "RouteStops", "Routes", "RouteRiderExceptions",
-                             "RouteAssignments", "PickupStops", "Maintenance", "Guardians", "Fuel", "Families",
-                             "Drivers", "DriverTrainingRecords", "DutyEvents", "Destinations", "ActivityLogs", "AIInsights",
-                         })
-                {
-                    migrationBuilder.Sql(
-                        $"""UPDATE "{table}" SET "TenantId" = '{lamar}' WHERE "TenantId" = '00000000-0000-0000-0000-000000000000';""");
-                }
+                MigrationSql.NpgsqlBackfillTenantIdColumns(
+                    migrationBuilder,
+                    TenantIds.LamarRe2,
+                    "Vehicles", "TripEvents", "StudentSchoolTransfers", "Students", "StudentDeletionLogs",
+                    "SchoolCalendar", "Schedules", "RouteStops", "Routes", "RouteRiderExceptions",
+                    "RouteAssignments", "PickupStops", "Maintenance", "Guardians", "Fuel", "Families",
+                    "Drivers", "DriverTrainingRecords", "DutyEvents", "Destinations", "ActivityLogs", "AIInsights");
             }
         }
 
@@ -723,9 +717,16 @@ namespace BusBuddy.Core.Migrations
                 name: "IX_Destinations_TenantId",
                 table: "Destinations");
 
-            migrationBuilder.DropIndex(
-                name: "IX_AIInsights_TenantId",
-                table: "AIInsights");
+            if (MigrationSql.IsNpgsql(migrationBuilder))
+            {
+                MigrationSql.NpgsqlDropIndexIfTableExists(migrationBuilder, "IX_AIInsights_TenantId", "AIInsights");
+            }
+            else
+            {
+                migrationBuilder.DropIndex(
+                    name: "IX_AIInsights_TenantId",
+                    table: "AIInsights");
+            }
 
             migrationBuilder.DropIndex(
                 name: "IX_ActivityLogs_TenantId",
@@ -811,9 +812,16 @@ namespace BusBuddy.Core.Migrations
                 name: "TenantId",
                 table: "Destinations");
 
-            migrationBuilder.DropColumn(
-                name: "TenantId",
-                table: "AIInsights");
+            if (MigrationSql.IsNpgsql(migrationBuilder))
+            {
+                MigrationSql.NpgsqlDropColumnIfTableExists(migrationBuilder, "AIInsights", "TenantId");
+            }
+            else
+            {
+                migrationBuilder.DropColumn(
+                    name: "TenantId",
+                    table: "AIInsights");
+            }
 
             migrationBuilder.DropColumn(
                 name: "TenantId",
