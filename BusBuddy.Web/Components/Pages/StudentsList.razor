@@ -32,9 +32,14 @@
     private string _search = string.Empty;
     private List<StudentRow> _rows = new();
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnParametersSetAsync()
     {
-        await TenantBinding.TryBindAuthenticatedMemberAsync(TenantSlug);
+        if (!await TenantBinding.TryBindAuthenticatedMemberAsync(TenantSlug))
+        {
+            _rows = new();
+            return;
+        }
+
         await ReloadAsync();
     }
 

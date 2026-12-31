@@ -17,20 +17,29 @@ public sealed class TenantBindingService(
 {
     public const string ActiveTenantSlugCookie = "busbuddy.tenant.slug";
 
-    public bool TenantAlreadyBound => tenantContext.TenantId is not null;
-
     public async Task<bool> TryBindAuthenticatedMemberAsync(
         string slug,
         CancellationToken cancellationToken = default)
     {
-        if (tenantContext.TenantId is not null)
-        {
-            return true;
-        }
-
         if (string.IsNullOrWhiteSpace(slug))
         {
             return false;
+        }
+
+        if (tenantContext.TenantId is Guid boundId)
+        {
+            await using var checkDb = adminDbFactory();
+            checkDb.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
+            var boundSlug = await checkDb.Tenants.AsNoTracking()
+                .Where(t => t.Id == boundId)
+                .Select(t => t.Slug)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (string.Equals(boundSlug, slug, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            tenantContext.Clear();
         }
 
         var userId = await ResolveAuthenticatedUserIdAsync(cancellationToken);

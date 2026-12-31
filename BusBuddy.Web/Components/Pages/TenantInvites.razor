@@ -100,12 +100,13 @@ else
         new("Fleet maintenance", TenantRole.FleetMaintenance),
     ];
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnParametersSetAsync()
     {
         if (!await TenantBinding.TryBindAuthenticatedMemberAsync(TenantSlug)
             || TenantContext.TenantId is not Guid tenantId)
         {
             _authorized = false;
+            _rows = new();
             return;
         }
 
@@ -113,6 +114,7 @@ else
         _authorized = await TenantAuth.CanManageInvitesAsync(_tenantId);
         if (!_authorized)
         {
+            _rows = new();
             return;
         }
 

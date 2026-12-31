@@ -16,11 +16,6 @@
 
     private async Task BindCurrentRouteAsync()
     {
-        if (TenantBinding.TenantAlreadyBound)
-        {
-            return;
-        }
-
         if (TenantPathParser.TryGetSlugFromUri(Navigation.Uri, out var slug))
         {
             await TenantBinding.TryBindAuthenticatedMemberAsync(slug);
