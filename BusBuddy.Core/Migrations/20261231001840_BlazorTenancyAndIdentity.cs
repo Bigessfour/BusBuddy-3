@@ -156,12 +156,19 @@ namespace BusBuddy.Core.Migrations
                 nullable: false,
                 defaultValue: new Guid("00000000-0000-0000-0000-000000000000"));
 
-            migrationBuilder.AddColumn<Guid>(
-                name: "TenantId",
-                table: "AIInsights",
-                type: "uuid",
-                nullable: false,
-                defaultValue: new Guid("00000000-0000-0000-0000-000000000000"));
+            if (MigrationSql.IsNpgsql(migrationBuilder))
+            {
+                MigrationSql.NpgsqlAddTenantIdColumnIfTableExists(migrationBuilder, "AIInsights");
+            }
+            else
+            {
+                migrationBuilder.AddColumn<Guid>(
+                    name: "TenantId",
+                    table: "AIInsights",
+                    type: "uniqueidentifier",
+                    nullable: false,
+                    defaultValue: new Guid("00000000-0000-0000-0000-000000000000"));
+            }
 
             migrationBuilder.AddColumn<Guid>(
                 name: "TenantId",
@@ -503,10 +510,17 @@ namespace BusBuddy.Core.Migrations
                 table: "Destinations",
                 column: "TenantId");
 
-            migrationBuilder.CreateIndex(
-                name: "IX_AIInsights_TenantId",
-                table: "AIInsights",
-                column: "TenantId");
+            if (MigrationSql.IsNpgsql(migrationBuilder))
+            {
+                MigrationSql.NpgsqlCreateIndexIfTableExists(migrationBuilder, "IX_AIInsights_TenantId", "AIInsights", "TenantId");
+            }
+            else
+            {
+                migrationBuilder.CreateIndex(
+                    name: "IX_AIInsights_TenantId",
+                    table: "AIInsights",
+                    column: "TenantId");
+            }
 
             migrationBuilder.CreateIndex(
                 name: "IX_ActivityLogs_TenantId",
@@ -580,18 +594,13 @@ namespace BusBuddy.Core.Migrations
 
             if (MigrationSql.IsNpgsql(migrationBuilder))
             {
-                var lamar = TenantIds.LamarRe2;
-                foreach (var table in new[]
-                         {
-                             "Vehicles", "TripEvents", "StudentSchoolTransfers", "Students", "StudentDeletionLogs",
-                             "SchoolCalendar", "Schedules", "RouteStops", "Routes", "RouteRiderExceptions",
-                             "RouteAssignments", "PickupStops", "Maintenance", "Guardians", "Fuel", "Families",
-                             "Drivers", "DriverTrainingRecords", "DutyEvents", "Destinations", "ActivityLogs", "AIInsights",
-                         })
-                {
-                    migrationBuilder.Sql(
-                        $"""UPDATE "{table}" SET "TenantId" = '{lamar}' WHERE "TenantId" = '00000000-0000-0000-0000-000000000000';""");
-                }
+                MigrationSql.NpgsqlBackfillTenantIdColumns(
+                    migrationBuilder,
+                    TenantIds.LamarRe2,
+                    "Vehicles", "TripEvents", "StudentSchoolTransfers", "Students", "StudentDeletionLogs",
+                    "SchoolCalendar", "Schedules", "RouteStops", "Routes", "RouteRiderExceptions",
+                    "RouteAssignments", "PickupStops", "Maintenance", "Guardians", "Fuel", "Families",
+                    "Drivers", "DriverTrainingRecords", "DutyEvents", "Destinations", "ActivityLogs", "AIInsights");
             }
         }
 
@@ -708,9 +717,16 @@ namespace BusBuddy.Core.Migrations
                 name: "IX_Destinations_TenantId",
                 table: "Destinations");
 
-            migrationBuilder.DropIndex(
-                name: "IX_AIInsights_TenantId",
-                table: "AIInsights");
+            if (MigrationSql.IsNpgsql(migrationBuilder))
+            {
+                MigrationSql.NpgsqlDropIndexIfTableExists(migrationBuilder, "IX_AIInsights_TenantId", "AIInsights");
+            }
+            else
+            {
+                migrationBuilder.DropIndex(
+                    name: "IX_AIInsights_TenantId",
+                    table: "AIInsights");
+            }
 
             migrationBuilder.DropIndex(
                 name: "IX_ActivityLogs_TenantId",
@@ -796,9 +812,16 @@ namespace BusBuddy.Core.Migrations
                 name: "TenantId",
                 table: "Destinations");
 
-            migrationBuilder.DropColumn(
-                name: "TenantId",
-                table: "AIInsights");
+            if (MigrationSql.IsNpgsql(migrationBuilder))
+            {
+                MigrationSql.NpgsqlDropColumnIfTableExists(migrationBuilder, "AIInsights", "TenantId");
+            }
+            else
+            {
+                migrationBuilder.DropColumn(
+                    name: "TenantId",
+                    table: "AIInsights");
+            }
 
             migrationBuilder.DropColumn(
                 name: "TenantId",
