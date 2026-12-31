@@ -130,13 +130,14 @@ else
             return;
         }
 
-        _tenantId = tenantId;
-        _authorized = await TenantAuth.CanManageInvitesAsync(_tenantId);
+        var authorized = await TenantAuth.CanManageInvitesAsync(tenantId);
         if (IsStale(slug, bindGeneration))
         {
             return;
         }
 
+        _tenantId = tenantId;
+        _authorized = authorized;
         if (!_authorized)
         {
             _rows = new();
@@ -191,6 +192,12 @@ else
     {
         _createError = null;
         _lastInviteLink = null;
+        if (!await EnsureCanManageInvitesForRouteAsync())
+        {
+            _createError = "Not authorized to manage invites for this district.";
+            return;
+        }
+
         if (string.IsNullOrEmpty(_userId))
         {
             _createError = "Sign in required.";
@@ -210,8 +217,30 @@ else
 
     private async Task RevokeAsync(Guid id)
     {
+        if (!await EnsureCanManageInvitesForRouteAsync())
+        {
+            return;
+        }
+
         await Invites.RevokeInviteAsync(id, _tenantId);
         await ReloadAsync();
+    }
+
+    private async Task<bool> EnsureCanManageInvitesForRouteAsync()
+    {
+        if (string.IsNullOrWhiteSpace(TenantSlug))
+        {
+            return false;
+        }
+
+        if (!await TenantBinding.TryBindAuthenticatedMemberAsync(TenantSlug)
+            || TenantContext.TenantId is not Guid tenantId)
+        {
+            return false;
+        }
+
+        _tenantId = tenantId;
+        return await TenantAuth.CanManageInvitesAsync(tenantId);
     }
 
     private sealed class CreateInviteModel
