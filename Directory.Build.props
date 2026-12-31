@@ -12,12 +12,15 @@
         <!-- Syncfusion / EF / Serilog Versions (single definitions) -->
         <SyncfusionVersion>35.1.42</SyncfusionVersion> <!-- 35.x latest on nuget.org as of 2026-10-27 (2026 Vol 3) -->
         <EntityFrameworkVersion>9.0.20</EntityFrameworkVersion>
-        <EntityFrameworkVersion10>10.0.1</EntityFrameworkVersion10>
+        <EntityFrameworkVersion10>10.0.16</EntityFrameworkVersion10>
     <NpgsqlVersion>9.0.4</NpgsqlVersion> <!-- for Postgres in docker-compose test/dev profiles; stay on 9.x with EF Core 9 -->
         <NpgsqlVersion10>10.0.0</NpgsqlVersion10>
         <SyncfusionBlazorVersion>36.1.32</SyncfusionBlazorVersion>
-        <MicrosoftExtensionsVersion10>10.0.1</MicrosoftExtensionsVersion10>
-        <SystemNetHttpJsonVersion10>10.0.1</SystemNetHttpJsonVersion10>
+        <MicrosoftExtensionsVersion10>10.0.16</MicrosoftExtensionsVersion10>
+        <SystemNetHttpJsonVersion10>10.0.16</SystemNetHttpJsonVersion10>
+        <MicrosoftBclCryptographyVersion10>10.0.16</MicrosoftBclCryptographyVersion10>
+        <SystemTextJsonVersion10>10.0.16</SystemTextJsonVersion10>
+        <SQLitePCLRawVersion>2.1.14</SQLitePCLRawVersion>
         <SerilogVersion>4.4.0</SerilogVersion>
         <SerilogSinksFileVersion>7.0.0</SerilogSinksFileVersion>
         <SerilogSinksConsoleVersion>6.1.1</SerilogSinksConsoleVersion>
@@ -35,7 +38,7 @@
         <CoverletVersion>6.0.4</CoverletVersion>
         <MoqVersion>4.20.72</MoqVersion>
         <!-- External API Package Versions (.NET 9 Compatible) -->
-        <SqlClientVersion>6.1.7</SqlClientVersion>
+        <SqlClientVersion>6.1.8</SqlClientVersion>
         <OpenAIVersion>2.14.0</OpenAIVersion>
         <PollyVersion>8.8.0</PollyVersion>
         <SystemNetHttpJsonVersion>9.0.20</SystemNetHttpJsonVersion>

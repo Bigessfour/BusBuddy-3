@@ -1,10 +1,12 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using BusBuddy.Core.Data;
+using BusBuddy.Core.Models;
 using BusBuddy.Core.MultiTenancy;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Playwright;
 using NUnit.Framework;
 
 namespace BusBuddy.Web.Tests;
@@ -15,6 +17,16 @@ namespace BusBuddy.Web.Tests;
 [Category("Integration")]
 public sealed class BlazorAuthFlowIntegrationTests
 {
+    [OneTimeSetUp]
+    public void InstallPlaywrightBrowsers()
+    {
+        var exit = Microsoft.Playwright.Program.Main(new[] { "install", "chromium" });
+        if (exit != 0)
+        {
+            Assert.Inconclusive("Playwright chromium install failed; skip interactive grid assertion.");
+        }
+    }
+
     private static readonly Regex AntiforgeryRegex = new(
         "<input[^>]*name=\"(?<name>[^\"]+)\"[^>]*value=\"(?<value>[^\"]+)\"[^>]*/>",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -29,6 +41,7 @@ public sealed class BlazorAuthFlowIntegrationTests
         var connectionString = RequirePostgresConnectionString();
         await using var db = await CreateFreshDatabaseAsync(connectionString);
         await db.Database.MigrateAsync();
+        await SeedCiStudentsAsync(db);
 
         var email = $"ci-admin-{Guid.NewGuid():N}@busbuddy.test";
         var password = $"Pw-{Guid.NewGuid():N}!aA1";
@@ -87,6 +100,84 @@ public sealed class BlazorAuthFlowIntegrationTests
 
             page.StatusCode.Should().Be(HttpStatusCode.OK, await DiagAsync(path, page));
         }
+    }
+
+    [Test]
+    public async Task Students_grid_shows_rows_after_interactive_circuit_loads()
+    {
+        var connectionString = RequirePostgresConnectionString();
+        await using var db = await CreateFreshDatabaseAsync(connectionString);
+        await db.Database.MigrateAsync();
+        await SeedCiStudentsAsync(db);
+
+        var email = $"ci-grid-{Guid.NewGuid():N}@busbuddy.test";
+        var password = $"Pw-{Guid.NewGuid():N}!aA1";
+        Environment.SetEnvironmentVariable("BOOTSTRAP_ADMIN_EMAIL", email);
+        Environment.SetEnvironmentVariable("BOOTSTRAP_ADMIN_PASSWORD", password);
+        Environment.SetEnvironmentVariable("BOOTSTRAP_TENANT_SLUG", "lamar-re2");
+
+        var dataProtectionDir = Path.Combine(Path.GetTempPath(), "busbuddy-auth-ci", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dataProtectionDir);
+        Environment.SetEnvironmentVariable("BUSBUDDY_DATA_PROTECTION_KEYS_PATH", dataProtectionDir);
+
+        await using var factory = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(builder =>
+            {
+                builder.UseSetting("ConnectionStrings:BusBuddy", connectionString);
+                builder.UseSetting("BusBuddy:DataProtectionKeysPath", dataProtectionDir);
+                builder.UseSetting("BusBuddy:UseHttpsRedirection", "false");
+            });
+
+        var baseAddress = factory.Server.BaseAddress.ToString().TrimEnd('/');
+
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
+        await using var context = await browser.NewContextAsync();
+        var page = await context.NewPageAsync();
+
+        await page.GotoAsync($"{baseAddress}/account/signin");
+        await page.FillAsync("input[name='email']", email);
+        await page.FillAsync("input[name='password']", password);
+        await page.ClickAsync("button[type='submit']");
+        await page.WaitForURLAsync("**/t/lamar-re2/dashboard**");
+
+        await page.GotoAsync($"{baseAddress}/t/lamar-re2/students");
+        var countLocator = page.Locator("[data-testid='student-row-count']");
+        await countLocator.WaitForAsync(new LocatorWaitForOptions { Timeout = 20_000 });
+        var countText = await countLocator.InnerTextAsync();
+        int.Parse(countText).Should().BeGreaterThan(0, "interactive circuit should keep tenant scope and load rows");
+
+        var gridRows = page.Locator(".e-gridcontent .e-row");
+        await gridRows.First.WaitForAsync(new LocatorWaitForOptions { Timeout = 20_000 });
+        (await gridRows.CountAsync()).Should().BeGreaterThan(0);
+    }
+
+    private static async Task SeedCiStudentsAsync(BusBuddyDbContext db)
+    {
+        if (await db.Students.AnyAsync(s => s.TenantId == TenantIds.LamarRe2))
+        {
+            return;
+        }
+
+        db.Students.AddRange(
+            new Student
+            {
+                TenantId = TenantIds.LamarRe2,
+                StudentName = "CI Student A",
+                StudentNumber = "CI-1001",
+                Grade = "5",
+                School = "Test Elementary",
+            },
+            new Student
+            {
+                TenantId = TenantIds.LamarRe2,
+                StudentName = "CI Student B",
+                StudentNumber = "CI-1002",
+                Grade = "6",
+                School = "Test Elementary",
+            });
+
+        await db.SaveChangesAsync();
     }
 
     private static string RequirePostgresConnectionString()

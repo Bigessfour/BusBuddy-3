@@ -1,3 +1,4 @@
+@using Microsoft.JSInterop
 @inject IConfiguration Configuration
 @inject IJSRuntime Js
 @implements IAsyncDisposable
@@ -30,9 +31,20 @@
 
     public async ValueTask DisposeAsync()
     {
-        if (_module is not null)
+        if (_module is null)
+        {
+            return;
+        }
+
+        try
         {
             await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (TaskCanceledException)
+        {
         }
     }
 }

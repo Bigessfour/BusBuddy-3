@@ -4,12 +4,14 @@
 @using BusBuddy.Core.Data
 @using BusBuddy.Core.Models
 @inject BusBuddyDbContext Db
+@inject TenantBindingService TenantBinding
+@using BusBuddy.Web.Services
 
 <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
     <div class="flex-1 max-w-md">
         <SfTextBox @bind-Value="_search" Placeholder="Search by number, grade, or school" Input="OnSearchInput" />
     </div>
-    <p class="text-sm text-slate-500">Read-only list · tenant scoped</p>
+    <p class="text-sm text-slate-500">Read-only list · tenant scoped · <span data-testid="student-row-count">@_rows.Count</span> loaded</p>
 </div>
 
 <SfGrid TValue="StudentRow" DataSource="_rows" AllowPaging="true" AllowSorting="true" Height="auto">
@@ -27,7 +29,11 @@
     private string _search = string.Empty;
     private List<StudentRow> _rows = new();
 
-    protected override async Task OnInitializedAsync() => await ReloadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        await TenantBinding.TryBindAuthenticatedMemberAsync("lamar-re2");
+        await ReloadAsync();
+    }
 
     private async Task OnSearchInput(InputEventArgs args)
     {

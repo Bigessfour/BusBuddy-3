@@ -84,6 +84,12 @@ The app container runs as the base image non-root user (`USER $APP_UID`) and exp
 
 Auth cookies and antiforgery tokens are encrypted with ASP.NET Data Protection keys. In production the app persists keys to **`/keys`** (Docker volume `busbuddy-data-protection` in `compose.yaml`). Override with `BUSBUDDY_DATA_PROTECTION_KEYS_PATH` or `BusBuddy:DataProtectionKeysPath`. **Back up this volume** — losing it invalidates all sessions and resets invite tokens tied to the old key ring.
 
+Keys on disk are **not** encrypted at rest yet; plan a `ProtectKeysWith*` / certificate encryptor before multi-host deployments.
+
+### HTTP vs HTTPS behind the proxy
+
+`BusBuddy:UseHttpsRedirection` defaults to `true`. Docker compose sets `BusBuddy__UseHttpsRedirection=false` when the app listens on plain HTTP on the LAN or Tailscale and a reverse proxy terminates TLS later. Without this, startup logs may warn that the HTTPS port for redirects could not be determined.
+
 ### Logs
 
 `appsettings.json` ships with **Serilog → Console** (no secrets, no student PII in default templates). View with `docker compose logs -f app`. Bootstrap and HTTP request logs appear here after deploy.

@@ -1,0 +1,18 @@
+@using BusBuddy.Web.Services
+@inject NavigationManager Navigation
+@inject TenantBindingService TenantBinding
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        if (TenantBinding.TenantAlreadyBound)
+        {
+            return;
+        }
+
+        if (TenantPathParser.TryGetSlugFromUri(Navigation.Uri, out var slug))
+        {
+            await TenantBinding.TryBindAuthenticatedMemberAsync(slug);
+        }
+    }
+}

@@ -51,6 +51,7 @@ catch (UnauthorizedAccessException) when (dataProtectionKeysPath == "/keys")
     throw new InvalidOperationException(
         "Cannot create /keys for Data Protection. Set BUSBUDDY_DATA_PROTECTION_KEYS_PATH or mount a writable volume.");
 }
+// Keys are persisted unencrypted at rest; add IDataProtectionBuilder.ProtectKeysWith* in production.
 builder.Services.AddDataProtection()
     .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysPath))
     .SetApplicationName("BusBuddy.Web");
@@ -63,6 +64,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ScopedTenantContext>();
 builder.Services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<ScopedTenantContext>());
+builder.Services.AddScoped<TenantBindingService>();
 builder.Services.AddScoped<IBusBuddyAuthentication, IdentityBusBuddyAuthentication>();
 builder.Services.AddScoped<InviteService>();
 builder.Services.AddScoped<TenantAuthorizationService>();
@@ -136,7 +138,12 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseForwardedHeaders();
-app.UseHttpsRedirection();
+
+var useHttpsRedirection = builder.Configuration.GetValue("BusBuddy:UseHttpsRedirection", true);
+if (useHttpsRedirection)
+{
+    app.UseHttpsRedirection();
+}
 app.UseAuthentication();
 app.UseMiddleware<TenantResolutionMiddleware>();
 app.UseMiddleware<TenantRouteGuardMiddleware>();
