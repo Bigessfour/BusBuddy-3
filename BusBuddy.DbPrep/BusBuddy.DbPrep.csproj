@@ -9,6 +9,6 @@
     <UseWPF>false</UseWPF>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\BusBuddy.Core\BusBuddy.Core.csproj" />
+    <ProjectReference Include="..\BusBuddy.Core\BusBuddy.Core.csproj" AdditionalProperties="TargetFramework=net9.0" />
   </ItemGroup>
 </Project>

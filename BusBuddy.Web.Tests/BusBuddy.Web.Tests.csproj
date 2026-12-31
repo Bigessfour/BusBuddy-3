@@ -19,7 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\BusBuddy.Core\BusBuddy.Core.csproj" />
+    <ProjectReference Include="..\BusBuddy.Core\BusBuddy.Core.csproj" AdditionalProperties="TargetFramework=net10.0" />
     <ProjectReference Include="..\BusBuddy.Web\BusBuddy.Web.csproj" />
   </ItemGroup>
 
