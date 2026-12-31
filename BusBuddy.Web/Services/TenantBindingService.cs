@@ -64,8 +64,13 @@ public sealed class TenantBindingService(
 
     private async Task<string?> ResolveAuthenticatedUserIdAsync(CancellationToken cancellationToken)
     {
-        var httpUser = httpContextAccessor.HttpContext?.User;
-        if (httpUser?.Identity?.IsAuthenticated == true)
+        if (httpContextAccessor.HttpContext is null)
+        {
+            return await GetAuthenticatedUserIdFromStateAsync();
+        }
+
+        var httpUser = httpContextAccessor.HttpContext.User;
+        if (httpUser.Identity?.IsAuthenticated == true)
         {
             var fromHttp = httpUser.FindFirstValue(ClaimTypes.NameIdentifier);
             if (!string.IsNullOrEmpty(fromHttp))
@@ -74,6 +79,11 @@ public sealed class TenantBindingService(
             }
         }
 
+        return await GetAuthenticatedUserIdFromStateAsync();
+    }
+
+    private async Task<string?> GetAuthenticatedUserIdFromStateAsync()
+    {
         var state = await authenticationStateProvider.GetAuthenticationStateAsync();
         if (state.User.Identity?.IsAuthenticated != true)
         {
