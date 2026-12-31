@@ -104,10 +104,7 @@ public sealed class BlazorAuthFlowIntegrationTests
         var listenPort = Random.Shared.Next(5500, 64000);
         var baseAddress = $"http://127.0.0.1:{listenPort}";
 
-        await using var factory = new KestrelWebApplicationFactory { ListenUrl = baseAddress }
-            .WithWebHostBuilder(builder => ConfigureBuilder(builder, connectionString, dataProtectionDir));
-
-        await WaitUntilReachableAsync(baseAddress);
+        await using var host = await BusBuddyWebProcessHost.StartAsync(baseAddress, connectionString, dataProtectionDir);
 
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
@@ -172,32 +169,6 @@ public sealed class BlazorAuthFlowIntegrationTests
 
         loginResponse.StatusCode.Should().Be(HttpStatusCode.OK, "auto-redirect client should land on return URL after sign-in");
         loginResponse.RequestMessage!.RequestUri!.AbsolutePath.Should().StartWith("/t/");
-    }
-
-    private static async Task WaitUntilReachableAsync(string baseAddress)
-    {
-        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
-        for (var attempt = 0; attempt < 120; attempt++)
-        {
-            try
-            {
-                var response = await client.GetAsync($"{baseAddress}/account/signin");
-                if (response.IsSuccessStatusCode)
-                {
-                    return;
-                }
-            }
-            catch (HttpRequestException)
-            {
-            }
-            catch (TaskCanceledException)
-            {
-            }
-
-            await Task.Delay(100);
-        }
-
-        throw new InvalidOperationException($"Kestrel host did not become reachable at {baseAddress}.");
     }
 
     private static string RequirePostgresConnectionString()
