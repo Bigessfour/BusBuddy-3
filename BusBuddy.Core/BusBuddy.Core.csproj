@@ -2,7 +2,8 @@
 
   <PropertyGroup>
     <TargetFrameworks>net9.0;net10.0</TargetFrameworks>
-    <TargetFramework Condition="'$(IsCrossTargetingBuild)' != 'true'">net10.0</TargetFramework>
+    <!-- WPF is net9.0-windows; MSBuild may forward that TFM when resolving this reference. -->
+    <TargetFramework Condition="'$(TargetFramework)' == 'net9.0-windows'">net9.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
 
