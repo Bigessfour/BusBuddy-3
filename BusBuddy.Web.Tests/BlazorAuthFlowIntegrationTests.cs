@@ -144,7 +144,13 @@ public sealed class BlazorAuthFlowIntegrationTests
 
         using var loginContent = new FormUrlEncodedContent(form);
         var loginResponse = await client.PostAsync("/account/signin", loginContent);
-        loginResponse.StatusCode.Should().BeOneOf(HttpStatusCode.Redirect, HttpStatusCode.Found);
+        if (loginResponse.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.Found)
+        {
+            return;
+        }
+
+        loginResponse.StatusCode.Should().Be(HttpStatusCode.OK, "auto-redirect client should land on return URL after sign-in");
+        loginResponse.RequestMessage!.RequestUri!.AbsolutePath.Should().StartWith("/t/");
     }
 
     private static string RequirePostgresConnectionString()
