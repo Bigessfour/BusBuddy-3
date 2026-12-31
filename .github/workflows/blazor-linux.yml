@@ -8,13 +8,28 @@ on:
       - "BusBuddy.Core/**"
       - "global.json"
       - "Directory.Build.props"
+      - "BusBuddy.Web/Dockerfile"
       - ".github/workflows/blazor-linux.yml"
   workflow_dispatch:
 
 jobs:
   build-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: busbuddy
+          POSTGRES_PASSWORD: busbuddy_dev
+          POSTGRES_DB: busbuddy_ci_fresh
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U busbuddy -d busbuddy_ci_fresh"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
@@ -28,7 +43,20 @@ jobs:
       - name: Build
         run: dotnet build BusBuddy.Web/BusBuddy.Web.csproj -c Release --no-restore
 
-      - name: Test
+      - name: Unit tests
         env:
           SYNCFUSION_BUS_BUDDY: "ci-placeholder-not-a-real-license"
-        run: dotnet test BusBuddy.Web.Tests/BusBuddy.Web.Tests.csproj -c Release
+        run: >
+          dotnet test BusBuddy.Web.Tests/BusBuddy.Web.Tests.csproj -c Release --no-build
+          --filter "Category!=Integration"
+
+      - name: Postgres 16 — apply all migrations + web smoke
+        env:
+          SYNCFUSION_BUS_BUDDY: "ci-placeholder-not-a-real-license"
+          BUSBUDDY_CONNECTION: Host=localhost;Port=5432;Database=busbuddy_ci_fresh;Username=busbuddy;Password=busbuddy_dev
+        run: >
+          dotnet test BusBuddy.Web.Tests/BusBuddy.Web.Tests.csproj -c Release --no-build
+          --filter "FullyQualifiedName~PostgresMigrationsIntegrationTests"
+
+      - name: Docker build (publish + efbundle)
+        run: docker build -f BusBuddy.Web/Dockerfile .

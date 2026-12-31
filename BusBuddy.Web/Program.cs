@@ -112,6 +112,7 @@ app.UseForwardedHeaders();
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseMiddleware<TenantResolutionMiddleware>();
+app.UseMiddleware<TenantRouteGuardMiddleware>();
 app.UseAuthorization();
 app.UseAntiforgery();
 
@@ -120,3 +121,5 @@ app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 app.Run();
+
+public partial class Program;

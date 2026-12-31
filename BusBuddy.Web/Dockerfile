@@ -6,6 +6,7 @@ COPY global.json ./
 COPY BusBuddy.Core/ BusBuddy.Core/
 COPY BusBuddy.Web/ BusBuddy.Web/
 RUN dotnet restore BusBuddy.Web/BusBuddy.Web.csproj
+RUN dotnet restore BusBuddy.Core/BusBuddy.Core.csproj -r linux-x64
 RUN dotnet publish BusBuddy.Web/BusBuddy.Web.csproj -c Release -o /app/publish /p:UseAppHost=false
 
 RUN dotnet tool install --global dotnet-ef --version 10.0.1
@@ -20,6 +21,10 @@ RUN dotnet ef migrations bundle \
     -o /app/publish/efbundle
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 EXPOSE 8080
 ENV ASPNETCORE_URLS=http://+:8080

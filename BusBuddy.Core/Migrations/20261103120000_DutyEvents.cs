@@ -42,7 +42,7 @@ public partial class DutyEvents : Migration
                     name: "FK_DutyEvents_Driver",
                     column: x => x.DriverId,
                     principalTable: "Drivers",
-                    principalColumn: "DriverId",
+                    principalColumn: "DriverID",
                     onDelete: ReferentialAction.Restrict);
                 table.ForeignKey(
                     name: "FK_DutyEvents_Bus",

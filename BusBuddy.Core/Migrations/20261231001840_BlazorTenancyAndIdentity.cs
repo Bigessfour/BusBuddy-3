@@ -1,5 +1,7 @@
 ﻿using System;
+using BusBuddy.Core.Data;
 using BusBuddy.Core.MultiTenancy;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
@@ -7,7 +9,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 namespace BusBuddy.Core.Migrations
 {
-    /// <inheritdoc />
+    [DbContext(typeof(BusBuddyDbContext))]
+    [Migration("20261231001840_BlazorTenancyAndIdentity")]
     public partial class BlazorTenancyAndIdentity : Migration
     {
         /// <inheritdoc />

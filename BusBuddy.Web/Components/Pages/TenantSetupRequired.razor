@@ -1,0 +1,26 @@
+@page "/tenant-setup-required"
+@layout MainLayout
+
+<PageTitle>Setup required</PageTitle>
+
+<div class="mx-auto max-w-lg rounded-xl border border-amber-200 bg-amber-50 p-6 shadow-sm dark:border-amber-900 dark:bg-amber-950/40">
+    <h1 class="text-xl font-semibold text-amber-950 dark:text-amber-100">Database setup required</h1>
+    <p class="mt-3 text-amber-900/90 dark:text-amber-100/90">
+        BusBuddy Web cannot load district data yet. An administrator needs to apply pending database migrations
+        on the Postgres server (EF migration bundle or <span class="font-mono text-sm">dotnet ef database update</span>).
+    </p>
+    @if (!string.IsNullOrWhiteSpace(Slug))
+    {
+        <p class="mt-3 text-sm text-amber-800 dark:text-amber-200">
+            Requested district: <span class="font-mono">@Slug</span>
+        </p>
+    }
+    <p class="mt-4 text-sm text-amber-800/80 dark:text-amber-200/80">
+        After migrations complete, refresh this page or open your district dashboard again.
+    </p>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "slug")]
+    public string? Slug { get; set; }
+}
