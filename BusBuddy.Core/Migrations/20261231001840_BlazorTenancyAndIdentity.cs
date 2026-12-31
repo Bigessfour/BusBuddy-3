@@ -229,10 +229,23 @@ namespace BusBuddy.Core.Migrations
                     table.PrimaryKey("PK_Tenants", x => x.Id);
                 });
 
-            migrationBuilder.InsertData(
-                table: "Tenants",
-                columns: new[] { "Id", "Slug", "Name", "Status", "TimeZoneId", "MapCenterLatitude", "MapCenterLongitude", "MapZoom" },
-                values: new object[] { TenantIds.LamarRe2, "lamar-re2", "Lamar School District RE-2", "Active", "America/Denver", 38.085d, -102.621d, 12 });
+            // Data operations (InsertData/UpdateData) need the entity in the *prior* migration model, which has no Tenants/TenantId yet.
+            if (MigrationSql.IsNpgsql(migrationBuilder))
+            {
+                migrationBuilder.Sql(
+                    $"""
+                    INSERT INTO "Tenants" ("Id", "Slug", "Name", "Status", "TimeZoneId", "MapCenterLatitude", "MapCenterLongitude", "MapZoom")
+                    VALUES ('{TenantIds.LamarRe2}', 'lamar-re2', 'Lamar School District RE-2', 'Active', 'America/Denver', 38.085, -102.621, 12);
+                    """);
+            }
+            else
+            {
+                migrationBuilder.Sql(
+                    $"""
+                    INSERT INTO [Tenants] ([Id], [Slug], [Name], [Status], [TimeZoneId], [MapCenterLatitude], [MapCenterLongitude], [MapZoom])
+                    VALUES ('{TenantIds.LamarRe2}', N'lamar-re2', N'Lamar School District RE-2', N'Active', N'America/Denver', 38.085, -102.621, 12);
+                    """);
+            }
 
             migrationBuilder.CreateTable(
                 name: "AspNetRoleClaims",
@@ -389,34 +402,6 @@ namespace BusBuddy.Core.Migrations
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
-
-            migrationBuilder.UpdateData(
-                table: "Drivers",
-                keyColumn: "DriverID",
-                keyValue: 1,
-                column: "TenantId",
-                value: TenantIds.LamarRe2);
-
-            migrationBuilder.UpdateData(
-                table: "Drivers",
-                keyColumn: "DriverID",
-                keyValue: 2,
-                column: "TenantId",
-                value: TenantIds.LamarRe2);
-
-            migrationBuilder.UpdateData(
-                table: "Vehicles",
-                keyColumn: "VehicleId",
-                keyValue: 1,
-                column: "TenantId",
-                value: TenantIds.LamarRe2);
-
-            migrationBuilder.UpdateData(
-                table: "Vehicles",
-                keyColumn: "VehicleId",
-                keyValue: 2,
-                column: "TenantId",
-                value: TenantIds.LamarRe2);
 
             migrationBuilder.CreateIndex(
                 name: "IX_Vehicles_TenantId",
