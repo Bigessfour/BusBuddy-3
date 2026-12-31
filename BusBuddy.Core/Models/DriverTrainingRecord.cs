@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using BusBuddy.Core.MultiTenancy;
 
 namespace BusBuddy.Core.Models;
 
@@ -8,8 +9,12 @@ namespace BusBuddy.Core.Models;
 /// Tracks Colorado CDE matrix items (background, CDL medical, annual tests, ELDT, etc.).
 /// </summary>
 [Table("DriverTrainingRecords")]
-public class DriverTrainingRecord
+public class DriverTrainingRecord : ITenantOwned
 {
+    /// <summary>District tenant scope (Blazor multi-tenancy).</summary>
+    public Guid TenantId { get; set; }
+
+
     [Key]
     public int TrainingRecordId { get; set; }
 

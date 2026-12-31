@@ -1,9 +1,12 @@
 {
   "mcpServers": {
-    "syncfusion-wpf-assistant": {
+    "sf-blazor-mcp": {
       "type": "stdio",
-      "command": "bash",
-      "args": [".github/scripts/run-syncfusion-mcp.sh"]
+      "command": "dnx",
+      "args": ["Syncfusion.Blazor.MCP", "--yes"],
+      "env": {
+        "Syncfusion_API_Key": "${env:BLAZOR_API_KEY}"
+      }
     },
     "busbuddy-rag": {
       "type": "stdio",

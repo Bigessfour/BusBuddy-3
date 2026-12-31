@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using BusBuddy.Core.MultiTenancy;
 
 namespace BusBuddy.Core.Models;
 
@@ -8,8 +9,12 @@ namespace BusBuddy.Core.Models;
 /// Students reference <see cref="PickupStopId"/>; route generation dedupes stops by this id.
 /// </summary>
 [Table("PickupStops")]
-public class PickupStop
+public class PickupStop : ITenantOwned
 {
+    /// <summary>District tenant scope (Blazor multi-tenancy).</summary>
+    public Guid TenantId { get; set; }
+
+
     [Key]
     public int PickupStopId { get; set; }
 

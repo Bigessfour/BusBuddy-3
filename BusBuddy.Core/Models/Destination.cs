@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using BusBuddy.Core.MultiTenancy;
 
 namespace BusBuddy.Core.Models
 {
@@ -10,8 +11,12 @@ namespace BusBuddy.Core.Models
     /// Enhanced destination management for sports and activities scheduling
     /// </summary>
     [Table("Destinations")]
-    public class Destination
-    {
+    public class Destination : ITenantOwned
+{
+    /// <summary>District tenant scope (Blazor multi-tenancy).</summary>
+    public Guid TenantId { get; set; }
+
+
         /// <summary>
         /// Primary key identifier
         /// </summary>

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using BusBuddy.Core.MultiTenancy;
 
 namespace BusBuddy.Core.Models;
 
@@ -10,8 +11,12 @@ namespace BusBuddy.Core.Models;
 /// Enhanced for Syncfusion data binding with INotifyPropertyChanged support
 /// </summary>
 [Table("Students")]
-public class Student : INotifyPropertyChanged
+public class Student : INotifyPropertyChanged, ITenantOwned
 {
+    /// <summary>District tenant scope (Blazor multi-tenancy).</summary>
+    public Guid TenantId { get; set; }
+
+
     [Key]
     public int StudentId { get; set; }
 

@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using BusBuddy.Core.MultiTenancy;
 
 namespace BusBuddy.Core.Models;
 
@@ -11,7 +12,7 @@ namespace BusBuddy.Core.Models;
 /// are default pairings, not a second session structure.
 /// </summary>
 [Table("Routes")]
-public partial class Route : INotifyPropertyChanged
+public partial class Route : INotifyPropertyChanged, ITenantOwned
 {
     private DateTime _date = DateTime.SpecifyKind(DateTime.UtcNow.Date, DateTimeKind.Utc);
     private string _routeName = string.Empty;
@@ -25,6 +26,9 @@ public partial class Route : INotifyPropertyChanged
 
     [Key]
     public int RouteId { get; set; }
+
+    /// <summary>District tenant scope (Blazor multi-tenancy).</summary>
+    public Guid TenantId { get; set; }
 
     [Required]
     [Display(Name = "Date")]

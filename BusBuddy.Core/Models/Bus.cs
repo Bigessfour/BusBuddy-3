@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Diagnostics;
+using BusBuddy.Core.MultiTenancy;
 
 // Reverted namespace back to BusBuddy.Core.Models for compatibility to eliminate 'Bus is a namespace' compile errors
 namespace BusBuddy.Core.Models;
@@ -17,8 +18,12 @@ namespace BusBuddy.Core.Models;
 /// </summary>
 [Table("Vehicles")]
 [DebuggerDisplay("Bus {BusNumber} - {Year} {Make} {Model} - ID:{BusId}")]
-public class Bus : INotifyPropertyChanged
+public class Bus : INotifyPropertyChanged, ITenantOwned
 {
+    /// <summary>District tenant scope (Blazor multi-tenancy).</summary>
+    public Guid TenantId { get; set; }
+
+
     private string _busNumber = string.Empty;
     private int _year;
     private string _make = string.Empty;

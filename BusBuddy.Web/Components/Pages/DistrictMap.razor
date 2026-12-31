@@ -1,0 +1,9 @@
+@page "/t/lamar-re2/map"
+@attribute [Authorize]
+@inject IConfiguration Config
+
+<h2 class="mb-3 text-lg font-semibold text-slate-900 dark:text-white">District map</h2>
+<BusBuddy.Web.Components.Map.MapboxMap CssClass="h-[480px] w-full rounded-xl border border-slate-200 dark:border-slate-800" />
+
+@code {
+}

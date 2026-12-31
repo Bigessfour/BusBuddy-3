@@ -17,10 +17,128 @@ namespace BusBuddy.Core.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.20")
+                .HasAnnotation("ProductVersion", "10.0.1")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("BusBuddy.Core.Identity.ApplicationUser", b =>
+                {
+                    b.Property<string>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("");
+
+                    b.Property<int>("AccessFailedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("text");
+
+                    b.Property<string>("DisplayName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<bool>("EmailConfirmed")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("InviteAcceptedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("LockoutEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("LockoutEnd")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("NormalizedEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("NormalizedUserName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("PasswordHash")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PhoneNumber")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("PhoneNumberConfirmed")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("SecurityStamp")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("TwoFactorEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("UserName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedEmail")
+                        .HasDatabaseName("EmailIndex");
+
+                    b.HasIndex("NormalizedUserName")
+                        .IsUnique()
+                        .HasDatabaseName("UserNameIndex");
+
+                    b.ToTable("AspNetUsers", (string)null);
+                });
+
+            modelBuilder.Entity("BusBuddy.Core.Identity.UserInvite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasDefaultValue("");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasDefaultValue("");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.ToTable("UserInvites", (string)null);
+                });
 
             modelBuilder.Entity("BusBuddy.Core.Models.AIInsight", b =>
                 {
@@ -107,6 +225,9 @@ namespace BusBuddy.Core.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("UpdatedBy")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -136,6 +257,8 @@ namespace BusBuddy.Core.Migrations
 
                     b.HasIndex("Status")
                         .HasDatabaseName("IX_AIInsights_Status");
+
+                    b.HasIndex("TenantId");
 
                     b.HasIndex("DriverId", "InsightType")
                         .HasDatabaseName("IX_AIInsights_DriverType");
@@ -171,6 +294,9 @@ namespace BusBuddy.Core.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("Timestamp")
                         .HasColumnType("timestamp with time zone");
 
@@ -182,6 +308,8 @@ namespace BusBuddy.Core.Migrations
                         .HasDefaultValue("");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
 
                     b.HasIndex("Timestamp")
                         .IsDescending()
@@ -322,6 +450,9 @@ namespace BusBuddy.Core.Migrations
                         .HasColumnType("character varying(20)")
                         .HasDefaultValue("Active");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("UpdatedBy")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -367,6 +498,8 @@ namespace BusBuddy.Core.Migrations
                     b.HasIndex("Status")
                         .HasDatabaseName("IX_Vehicles_Status");
 
+                    b.HasIndex("TenantId");
+
                     b.HasIndex("VINNumber")
                         .IsUnique()
                         .HasDatabaseName("IX_Vehicles_VINNumber");
@@ -386,6 +519,7 @@ namespace BusBuddy.Core.Migrations
                             BusNumber = "001",
                             CreatedDate = new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             GPSTracking = false,
+                            HasLift = false,
                             LicenseNumber = "TX123456",
                             Make = "Blue Bird",
                             Model = "Vision",
@@ -393,7 +527,9 @@ namespace BusBuddy.Core.Migrations
                             PurchasePrice = 85000.00m,
                             SeatingCapacity = 72,
                             Status = "Active",
+                            TenantId = new Guid("00000000-0000-0000-0000-000000000000"),
                             VINNumber = "1BAANKCL7LF123456",
+                            WheelchairStations = 0,
                             Year = 2020
                         },
                         new
@@ -402,6 +538,7 @@ namespace BusBuddy.Core.Migrations
                             BusNumber = "002",
                             CreatedDate = new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             GPSTracking = false,
+                            HasLift = false,
                             LicenseNumber = "TX654321",
                             Make = "Thomas Built",
                             Model = "Saf-T-Liner C2",
@@ -409,7 +546,9 @@ namespace BusBuddy.Core.Migrations
                             PurchasePrice = 82000.00m,
                             SeatingCapacity = 66,
                             Status = "Active",
+                            TenantId = new Guid("00000000-0000-0000-0000-000000000000"),
                             VINNumber = "4DRBTAAN7KB654321",
+                            WheelchairStations = 0,
                             Year = 2019
                         });
                 });
@@ -531,6 +670,9 @@ namespace BusBuddy.Core.Migrations
                         .HasColumnType("character varying(2)")
                         .HasDefaultValue("");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("UpdatedBy")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -552,6 +694,8 @@ namespace BusBuddy.Core.Migrations
 
                     b.HasIndex("IsActive")
                         .HasDatabaseName("IX_Destinations_Active");
+
+                    b.HasIndex("TenantId");
 
                     b.ToTable("Destinations", (string)null);
                 });
@@ -708,6 +852,9 @@ namespace BusBuddy.Core.Migrations
                         .HasColumnType("character varying(20)")
                         .HasDefaultValue("Active");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("TrainingComplete")
                         .HasColumnType("boolean");
 
@@ -740,6 +887,8 @@ namespace BusBuddy.Core.Migrations
                     b.HasIndex("LicenseExpiryDate")
                         .HasDatabaseName("IX_Drivers_LicenseExpiration");
 
+                    b.HasIndex("TenantId");
+
                     b.HasIndex("TrainingComplete")
                         .HasDatabaseName("IX_Drivers_TrainingComplete");
 
@@ -757,7 +906,9 @@ namespace BusBuddy.Core.Migrations
                             DriverName = "John Smith",
                             DriverPhone = "555-0123",
                             DriversLicenceType = "CDL",
+                            SchoolBusEndorsement = false,
                             Status = "Active",
+                            TenantId = new Guid("00000000-0000-0000-0000-000000000000"),
                             TrainingComplete = true
                         },
                         new
@@ -768,7 +919,9 @@ namespace BusBuddy.Core.Migrations
                             DriverName = "Mary Johnson",
                             DriverPhone = "555-0456",
                             DriversLicenceType = "CDL",
+                            SchoolBusEndorsement = false,
                             Status = "Active",
+                            TenantId = new Guid("00000000-0000-0000-0000-000000000000"),
                             TrainingComplete = true
                         });
                 });
@@ -829,6 +982,9 @@ namespace BusBuddy.Core.Migrations
                         .HasColumnType("character varying(200)")
                         .HasDefaultValue("");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("UpdatedDate")
                         .HasColumnType("timestamp with time zone");
 
@@ -837,11 +993,82 @@ namespace BusBuddy.Core.Migrations
                     b.HasIndex("DriverId")
                         .HasDatabaseName("IX_DriverTrainingRecords_Driver");
 
+                    b.HasIndex("TenantId");
+
                     b.HasIndex("DriverId", "RequirementCode")
                         .IsUnique()
                         .HasDatabaseName("IX_DriverTrainingRecords_Driver_Code");
 
                     b.ToTable("DriverTrainingRecords", (string)null);
+                });
+
+            modelBuilder.Entity("BusBuddy.Core.Models.DutyEvent", b =>
+                {
+                    b.Property<int>("DutyEventId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("DutyEventId"));
+
+                    b.Property<int>("BusId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<int>("DriverId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTime>("EventedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("FuelId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int?>("OdometerReading")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Session")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("DutyEventId");
+
+                    b.HasIndex("BusId")
+                        .HasDatabaseName("IX_DutyEvents_BusId");
+
+                    b.HasIndex("DriverId")
+                        .HasDatabaseName("IX_DutyEvents_DriverId");
+
+                    b.HasIndex("EventedAt")
+                        .HasDatabaseName("IX_DutyEvents_EventedAt");
+
+                    b.HasIndex("FuelId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("BusId", "DriverId", "EventedAt")
+                        .HasDatabaseName("IX_DutyEvents_BusDriverDay");
+
+                    b.HasIndex("EventType", "Session", "EventedAt")
+                        .HasDatabaseName("IX_DutyEvents_TypeSessionDay");
+
+                    b.ToTable("DutyEvents", (string)null);
                 });
 
             modelBuilder.Entity("BusBuddy.Core.Models.Family", b =>
@@ -905,6 +1132,9 @@ namespace BusBuddy.Core.Migrations
                         .HasColumnType("character varying(100)")
                         .HasDefaultValue("");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("UpdatedBy")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -917,74 +1147,12 @@ namespace BusBuddy.Core.Migrations
                     b.HasIndex("City")
                         .HasDatabaseName("IX_Families_City");
 
+                    b.HasIndex("TenantId");
+
                     b.HasIndex("ParentGuardian", "Address")
                         .HasDatabaseName("IX_Families_ParentAddress");
 
                     b.ToTable("Families", (string)null);
-                });
-
-            modelBuilder.Entity("BusBuddy.Core.Models.DutyEvent", b =>
-                {
-                    b.Property<int>("DutyEventId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("DutyEventId"));
-
-                    b.Property<int>("BusId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("CreatedDate")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
-
-                    b.Property<int>("DriverId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("EventedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("EventType")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)");
-
-                    b.Property<int?>("FuelId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
-
-                    b.Property<int?>("OdometerReading")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Session")
-                        .IsRequired()
-                        .HasMaxLength(8)
-                        .HasColumnType("character varying(8)");
-
-                    b.HasKey("DutyEventId");
-
-                    b.HasIndex("BusId")
-                        .HasDatabaseName("IX_DutyEvents_BusId");
-
-                    b.HasIndex("DriverId")
-                        .HasDatabaseName("IX_DutyEvents_DriverId");
-
-                    b.HasIndex("EventedAt")
-                        .HasDatabaseName("IX_DutyEvents_EventedAt");
-
-                    b.HasIndex("FuelId");
-
-                    b.HasIndex("BusId", "DriverId", "EventedAt")
-                        .HasDatabaseName("IX_DutyEvents_BusDriverDay");
-
-                    b.HasIndex("EventType", "Session", "EventedAt")
-                        .HasDatabaseName("IX_DutyEvents_TypeSessionDay");
-
-                    b.ToTable("DutyEvents", (string)null);
                 });
 
             modelBuilder.Entity("BusBuddy.Core.Models.Fuel", b =>
@@ -1022,6 +1190,9 @@ namespace BusBuddy.Core.Migrations
                     b.Property<decimal?>("PricePerGallon")
                         .HasColumnType("decimal(8,3)");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.Property<decimal?>("TotalCost")
                         .HasColumnType("decimal(10,2)");
 
@@ -1041,6 +1212,8 @@ namespace BusBuddy.Core.Migrations
 
                     b.HasIndex("FuelType")
                         .HasDatabaseName("IX_Fuel_Type");
+
+                    b.HasIndex("TenantId");
 
                     b.HasIndex("VehicleFueledId")
                         .HasDatabaseName("IX_Fuel_VehicleId");
@@ -1104,9 +1277,14 @@ namespace BusBuddy.Core.Migrations
                         .HasColumnType("character varying(20)")
                         .HasDefaultValue("");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("GuardianId");
 
                     b.HasIndex("FamilyId");
+
+                    b.HasIndex("TenantId");
 
                     b.ToTable("Guardians", (string)null);
                 });
@@ -1182,6 +1360,9 @@ namespace BusBuddy.Core.Migrations
                     b.Property<decimal>("RepairCost")
                         .HasColumnType("decimal(10,2)");
 
+                    b.Property<int?>("SourceDutyEventId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1189,8 +1370,8 @@ namespace BusBuddy.Core.Migrations
                         .HasColumnType("character varying(20)")
                         .HasDefaultValue("");
 
-                    b.Property<int?>("SourceDutyEventId")
-                        .HasColumnType("integer");
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("UpdatedBy")
                         .HasMaxLength(100)
@@ -1232,6 +1413,8 @@ namespace BusBuddy.Core.Migrations
 
                     b.HasIndex("SourceDutyEventId")
                         .HasDatabaseName("IX_Maintenance_SourceDutyEventId");
+
+                    b.HasIndex("TenantId");
 
                     b.HasIndex("VehicleId")
                         .HasDatabaseName("IX_Maintenance_VehicleId");
@@ -1290,10 +1473,15 @@ namespace BusBuddy.Core.Migrations
                         .HasColumnType("character varying(20)")
                         .HasDefaultValue("");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("PickupStopId");
 
                     b.HasIndex("Active")
                         .HasDatabaseName("IX_PickupStops_Active");
+
+                    b.HasIndex("TenantId");
 
                     b.ToTable("PickupStops", (string)null);
                 });
@@ -1327,6 +1515,10 @@ namespace BusBuddy.Core.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("AMVehicleID");
 
+                    b.Property<string>("AideName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("Boundaries")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -1337,10 +1529,6 @@ namespace BusBuddy.Core.Migrations
 
                     b.Property<DateTime>("Date")
                         .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("AideName")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
 
                     b.Property<string>("Description")
                         .HasMaxLength(500)
@@ -1416,6 +1604,9 @@ namespace BusBuddy.Core.Migrations
                     b.Property<int?>("StudentCount")
                         .HasColumnType("integer");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("WaypointsJson")
                         .HasColumnType("text");
 
@@ -1442,6 +1633,8 @@ namespace BusBuddy.Core.Migrations
                     b.HasIndex("Session")
                         .HasDatabaseName("IX_Routes_Session");
 
+                    b.HasIndex("TenantId");
+
                     b.HasIndex("Date", "RouteName")
                         .IsUnique()
                         .HasDatabaseName("IX_Routes_DateRouteName");
@@ -1466,6 +1659,9 @@ namespace BusBuddy.Core.Migrations
                     b.Property<int>("RouteId")
                         .HasColumnType("integer");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("VehicleId")
                         .HasColumnType("integer");
 
@@ -1474,6 +1670,8 @@ namespace BusBuddy.Core.Migrations
                     b.HasIndex("GuardianId");
 
                     b.HasIndex("RouteId");
+
+                    b.HasIndex("TenantId");
 
                     b.HasIndex("VehicleId");
 
@@ -1504,9 +1702,14 @@ namespace BusBuddy.Core.Migrations
                     b.Property<int>("StudentId")
                         .HasColumnType("integer");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("RouteRiderExceptionId");
 
                     b.HasIndex("StudentId");
+
+                    b.HasIndex("TenantId");
 
                     b.HasIndex("RouteId", "StudentId", "ExceptionDate")
                         .IsUnique()
@@ -1578,6 +1781,9 @@ namespace BusBuddy.Core.Migrations
                     b.Property<int>("StopOrder")
                         .HasColumnType("integer");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("UpdatedDate")
                         .HasColumnType("timestamp with time zone");
 
@@ -1585,6 +1791,8 @@ namespace BusBuddy.Core.Migrations
 
                     b.HasIndex("RouteId")
                         .HasDatabaseName("IX_RouteStops_RouteId");
+
+                    b.HasIndex("TenantId");
 
                     b.HasIndex("RouteId", "StopOrder")
                         .HasDatabaseName("IX_RouteStops_RouteOrder");
@@ -1657,6 +1865,9 @@ namespace BusBuddy.Core.Migrations
                         .HasColumnType("character varying(20)")
                         .HasDefaultValue("Scheduled");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("UpdatedDate")
                         .HasColumnType("timestamp with time zone");
 
@@ -1673,6 +1884,8 @@ namespace BusBuddy.Core.Migrations
 
                     b.HasIndex("ScheduleDate")
                         .HasDatabaseName("IX_Schedules_Date");
+
+                    b.HasIndex("TenantId");
 
                     b.HasIndex("RouteId", "BusId", "DepartureTime")
                         .IsUnique()
@@ -1736,6 +1949,9 @@ namespace BusBuddy.Core.Migrations
                     b.Property<DateTime?>("StartDate")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("UpdatedDate")
                         .HasColumnType("timestamp with time zone");
 
@@ -1752,6 +1968,8 @@ namespace BusBuddy.Core.Migrations
 
                     b.HasIndex("SchoolYear")
                         .HasDatabaseName("IX_SchoolCalendar_SchoolYear");
+
+                    b.HasIndex("TenantId");
 
                     b.ToTable("SchoolCalendar", (string)null);
                 });
@@ -1977,6 +2195,9 @@ namespace BusBuddy.Core.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("TransportationNotes")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
@@ -2029,6 +2250,8 @@ namespace BusBuddy.Core.Migrations
                     b.HasIndex("StudentName")
                         .HasDatabaseName("IX_Students_Name");
 
+                    b.HasIndex("TenantId");
+
                     b.ToTable("Students", (string)null);
                 });
 
@@ -2071,6 +2294,9 @@ namespace BusBuddy.Core.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("TransferCount")
                         .HasColumnType("integer");
 
@@ -2084,6 +2310,8 @@ namespace BusBuddy.Core.Migrations
 
                     b.HasIndex("StudentId")
                         .HasDatabaseName("IX_StudentDeletionLogs_StudentId");
+
+                    b.HasIndex("TenantId");
 
                     b.ToTable("StudentDeletionLogs", (string)null);
                 });
@@ -2148,6 +2376,9 @@ namespace BusBuddy.Core.Migrations
                     b.Property<int>("StudentId")
                         .HasColumnType("integer");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("ToDestinationId")
                         .HasColumnType("integer");
 
@@ -2160,6 +2391,8 @@ namespace BusBuddy.Core.Migrations
 
                     b.HasIndex("StudentId")
                         .HasDatabaseName("IX_StudentSchoolTransfers_Student");
+
+                    b.HasIndex("TenantId");
 
                     b.HasIndex("ToDestinationId");
 
@@ -2348,6 +2581,9 @@ namespace BusBuddy.Core.Migrations
                     b.Property<int>("StudentCount")
                         .HasColumnType("integer");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("TripDate")
                         .HasColumnType("timestamp with time zone");
 
@@ -2396,6 +2632,8 @@ namespace BusBuddy.Core.Migrations
                     b.HasIndex("Status")
                         .HasDatabaseName("IX_TripEvents_Status");
 
+                    b.HasIndex("TenantId");
+
                     b.HasIndex("TripDate")
                         .HasDatabaseName("IX_TripEvents_TripDate");
 
@@ -2412,6 +2650,251 @@ namespace BusBuddy.Core.Migrations
                         .HasDatabaseName("IX_TripEvents_BusSchedule");
 
                     b.ToTable("TripEvents", (string)null);
+                });
+
+            modelBuilder.Entity("BusBuddy.Core.MultiTenancy.Tenant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<double>("MapCenterLatitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("MapCenterLongitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("MapZoom")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("TimeZoneId")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.ToTable("Tenants", (string)null);
+                });
+
+            modelBuilder.Entity("BusBuddy.Core.MultiTenancy.TenantMembership", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)")
+                        .HasDefaultValue("");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("UserId", "TenantId")
+                        .IsUnique();
+
+                    b.ToTable("TenantMemberships", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
+                {
+                    b.Property<string>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("NormalizedName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("RoleNameIndex");
+
+                    b.ToTable("AspNetRoles", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ClaimType")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ClaimValue")
+                        .HasColumnType("text");
+
+                    b.Property<string>("RoleId")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoleId");
+
+                    b.ToTable("AspNetRoleClaims", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ClaimType")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ClaimValue")
+                        .HasColumnType("text");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AspNetUserClaims", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<string>", b =>
+                {
+                    b.Property<string>("LoginProvider")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("ProviderKey")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("ProviderDisplayName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("");
+
+                    b.HasKey("LoginProvider", "ProviderKey");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AspNetUserLogins", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<string>", b =>
+                {
+                    b.Property<string>("UserId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("RoleId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("");
+
+                    b.HasKey("UserId", "RoleId");
+
+                    b.HasIndex("RoleId");
+
+                    b.ToTable("AspNetUserRoles", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
+                {
+                    b.Property<string>("UserId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("LoginProvider")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("Name")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("Value")
+                        .HasColumnType("text");
+
+                    b.HasKey("UserId", "LoginProvider", "Name");
+
+                    b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("BusBuddy.Core.Identity.UserInvite", b =>
+                {
+                    b.HasOne("BusBuddy.Core.MultiTenancy.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Tenant");
                 });
 
             modelBuilder.Entity("BusBuddy.Core.Models.AIInsight", b =>
@@ -2767,6 +3250,76 @@ namespace BusBuddy.Core.Migrations
                     b.Navigation("Vehicle");
                 });
 
+            modelBuilder.Entity("BusBuddy.Core.MultiTenancy.TenantMembership", b =>
+                {
+                    b.HasOne("BusBuddy.Core.MultiTenancy.Tenant", "Tenant")
+                        .WithMany("Memberships")
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BusBuddy.Core.Identity.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Tenant");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
+                {
+                    b.HasOne("BusBuddy.Core.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<string>", b =>
+                {
+                    b.HasOne("BusBuddy.Core.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<string>", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BusBuddy.Core.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
+                {
+                    b.HasOne("BusBuddy.Core.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("BusBuddy.Core.Models.Bus", b =>
                 {
                     b.Navigation("AMRoutes");
@@ -2807,6 +3360,10 @@ namespace BusBuddy.Core.Migrations
                     b.Navigation("Schedules");
                 });
 
+            modelBuilder.Entity("BusBuddy.Core.MultiTenancy.Tenant", b =>
+                {
+                    b.Navigation("Memberships");
+                });
 #pragma warning restore 612, 618
         }
     }

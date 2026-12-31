@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using BusBuddy.Core.MultiTenancy;
 
 namespace BusBuddy.Core.Models;
 
@@ -8,8 +9,12 @@ namespace BusBuddy.Core.Models;
 /// Defect notes also feed Fleet Maintenance; Fuel type does not store gallons.
 /// </summary>
 [Table("DutyEvents")]
-public class DutyEvent
+public class DutyEvent : ITenantOwned
 {
+    /// <summary>District tenant scope (Blazor multi-tenancy).</summary>
+    public Guid TenantId { get; set; }
+
+
     public const int MaxNotesLength = 1000;
 
     [Key]

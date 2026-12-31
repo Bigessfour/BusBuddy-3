@@ -1,7 +1,10 @@
 using BusBuddy.Core.Data.Configurations;
+using BusBuddy.Core.Identity;
 using BusBuddy.Core.Models;
 using BusBuddy.Core.Models.Trips;
+using BusBuddy.Core.MultiTenancy;
 using BusBuddy.Core.Utilities;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Serilog;
@@ -12,8 +15,9 @@ namespace BusBuddy.Core.Data;
 /// Clerk persist context. Entity mapping lives under <c>Data/Configurations</c> by aggregate.
 /// Connection selection lives on <see cref="BusBuddyDbContextFactory"/> (and the parameterless-ctor fallback).
 /// </summary>
-public class BusBuddyDbContext : DbContext
+public partial class BusBuddyDbContext : IdentityDbContext<ApplicationUser>
 {
+    private readonly ITenantContext? _tenantContext;
     public static void SeedTestData(BusBuddyDbContext context, Action<BusBuddyDbContext> seedAction)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -29,8 +33,10 @@ public class BusBuddyDbContext : DbContext
 
     public BusBuddyDbContext() { }
 
-    public BusBuddyDbContext(DbContextOptions<BusBuddyDbContext> options) : base(options)
+    public BusBuddyDbContext(DbContextOptions<BusBuddyDbContext> options, ITenantContext? tenantContext = null)
+        : base(options)
     {
+        _tenantContext = tenantContext;
         ChangeTracker.LazyLoadingEnabled = false;
         ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
     }
@@ -61,6 +67,9 @@ public class BusBuddyDbContext : DbContext
     public virtual DbSet<DriverTrainingRecord> DriverTrainingRecords { get; set; } = null!;
     public virtual DbSet<RouteAssignment> RouteAssignments { get; set; } = null!;
     public virtual DbSet<AIInsight> AIInsights { get; set; } = null!;
+    public virtual DbSet<Tenant> Tenants { get; set; } = null!;
+    public virtual DbSet<TenantMembership> TenantMemberships { get; set; } = null!;
+    public virtual DbSet<UserInvite> UserInvites { get; set; } = null!;
 
     public virtual DbSet<Fuel> Fuels => FuelRecords;
     public virtual DbSet<Maintenance> Maintenances => MaintenanceRecords;
@@ -90,12 +99,16 @@ public class BusBuddyDbContext : DbContext
         {
             ModelHasData.Apply(modelBuilder);
         }
+
+        ApplyTenantOwnedQueryFilters(modelBuilder);
+        ApplyTenantOwnedIndexes(modelBuilder);
     }
 
     public override int SaveChanges()
     {
         try
         {
+            ApplyTenantIdOnInsert();
             ApplyStudentPersistenceNormalization();
             return base.SaveChanges();
         }
@@ -110,6 +123,7 @@ public class BusBuddyDbContext : DbContext
     {
         try
         {
+            ApplyTenantIdOnInsert();
             ApplyStudentPersistenceNormalization();
             return await base.SaveChangesAsync(cancellationToken);
         }

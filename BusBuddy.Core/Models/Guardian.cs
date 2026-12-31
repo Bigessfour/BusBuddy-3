@@ -2,14 +2,19 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using BusBuddy.Core.MultiTenancy;
 
 namespace BusBuddy.Core.Models
 {
     /// <summary>
     /// Represents a guardian for a student/family in BusBuddy
     /// </summary>
-    public class Guardian
-    {
+    public class Guardian : ITenantOwned
+{
+    /// <summary>District tenant scope (Blazor multi-tenancy).</summary>
+    public Guid TenantId { get; set; }
+
+
         [Key]
         [NotMapped]
         public int Id

@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using BusBuddy.Core.Models;
+using BusBuddy.Core.MultiTenancy;
 
 namespace BusBuddy.Core.Models.Trips
 {
@@ -29,8 +30,12 @@ namespace BusBuddy.Core.Models.Trips
     /// Core domain model without UI dependencies
     /// </summary>
     [Table("TripEvents")]
-    public class TripEvent
-    {
+    public class TripEvent : ITenantOwned
+{
+    /// <summary>District tenant scope (Blazor multi-tenancy).</summary>
+    public Guid TenantId { get; set; }
+
+
         [Key]
         public int TripEventId { get; set; }
 

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using BusBuddy.Core.MultiTenancy;
 
 namespace BusBuddy.Core.Models;
 
@@ -9,8 +10,12 @@ namespace BusBuddy.Core.Models;
 /// There is no FK to Students; the roster row is already gone.
 /// </summary>
 [Table("StudentDeletionLogs")]
-public class StudentDeletionLog
+public class StudentDeletionLog : ITenantOwned
 {
+    /// <summary>District tenant scope (Blazor multi-tenancy).</summary>
+    public Guid TenantId { get; set; }
+
+
     [Key]
     public int StudentDeletionLogId { get; set; }
 

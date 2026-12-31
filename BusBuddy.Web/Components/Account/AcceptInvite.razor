@@ -1,0 +1,67 @@
+@page "/account/accept-invite"
+@layout AccountLayout
+@using BusBuddy.Web.Services
+@using Microsoft.AspNetCore.Identity
+@using BusBuddy.Core.Identity
+@inject InviteService Invites
+@inject SignInManager<ApplicationUser> SignInManager
+@inject NavigationManager Navigation
+
+<div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-lg dark:border-slate-700 dark:bg-slate-800">
+    <h1 class="text-2xl font-semibold text-slate-900 dark:text-white">Accept invitation</h1>
+    <p class="mt-2 text-sm text-slate-600">Set a password to join your district workspace.</p>
+    @if (_invalid)
+    {
+        <p class="mt-4 text-sm text-red-700">This invite link is invalid or expired.</p>
+    }
+    else
+    {
+        <EditForm Model="_model" OnValidSubmit="AcceptAsync" class="mt-6 space-y-4">
+            <SfTextBox @bind-Value="_model.Password" Type="InputType.Password" Placeholder="Password" />
+            <SfTextBox @bind-Value="_model.Confirm" Type="InputType.Password" Placeholder="Confirm password" />
+            <SfButton IsPrimary="true" CssClass="w-full min-h-11">Create account</SfButton>
+        </EditForm>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery] public string? Token { get; set; }
+    private bool _invalid;
+    private readonly PasswordModel _model = new();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (string.IsNullOrWhiteSpace(Token))
+        {
+            _invalid = true;
+            return;
+        }
+
+        var invite = await Invites.FindValidInviteAsync(Token);
+        _invalid = invite is null;
+    }
+
+    private async Task AcceptAsync()
+    {
+        if (Token is null || _model.Password != _model.Confirm)
+        {
+            return;
+        }
+
+        var accepted = await Invites.AcceptInviteAsync(Token, _model.Password);
+        if (accepted is null)
+        {
+            _invalid = true;
+            return;
+        }
+
+        await SignInManager.SignInAsync(accepted.Value.User, isPersistent: true);
+        Navigation.NavigateTo("/t/lamar-re2/dashboard", forceLoad: true);
+    }
+
+    private sealed class PasswordModel
+    {
+        public string Password { get; set; } = string.Empty;
+        public string Confirm { get; set; } = string.Empty;
+    }
+}

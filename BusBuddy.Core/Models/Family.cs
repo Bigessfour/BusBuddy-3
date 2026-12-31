@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using BusBuddy.Core.MultiTenancy;
 
 namespace BusBuddy.Core.Models;
 
@@ -14,8 +15,12 @@ namespace BusBuddy.Core.Models;
 /// This model maps to the structure of extracted form data JSON
 /// </summary>
 [Table("Families")]
-public class Family
+public class Family : ITenantOwned
 {
+    /// <summary>District tenant scope (Blazor multi-tenancy).</summary>
+    public Guid TenantId { get; set; }
+
+
     [Key]
     public int FamilyId { get; set; }
 

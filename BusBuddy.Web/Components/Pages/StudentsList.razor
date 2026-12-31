@@ -1,0 +1,74 @@
+@page "/t/lamar-re2/students"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@using BusBuddy.Core.Data
+@using BusBuddy.Core.Models
+@inject BusBuddyDbContext Db
+
+<div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex-1 max-w-md">
+        <SfTextBox @bind-Value="_search" Placeholder="Search by number, grade, or school" Input="OnSearchInput" />
+    </div>
+    <p class="text-sm text-slate-500">Read-only list · tenant scoped</p>
+</div>
+
+<SfGrid TValue="StudentRow" DataSource="_rows" AllowPaging="true" AllowSorting="true" Height="auto">
+    <GridPageSettings PageSize="25" />
+    <GridColumns>
+        <GridColumn Field="@nameof(StudentRow.StudentNumber)" HeaderText="Student #" Width="110" />
+        <GridColumn Field="@nameof(StudentRow.Grade)" HeaderText="Grade" Width="90" />
+        <GridColumn Field="@nameof(StudentRow.School)" HeaderText="School" Width="160" />
+        <GridColumn Field="@nameof(StudentRow.DisplayLabel)" HeaderText="Name" Width="200" />
+        <GridColumn Field="@nameof(StudentRow.PickupMode)" HeaderText="Pickup" Width="120" />
+    </GridColumns>
+</SfGrid>
+
+@code {
+    private string _search = string.Empty;
+    private List<StudentRow> _rows = new();
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+
+    private async Task OnSearchInput(InputEventArgs args)
+    {
+        _search = args.Value ?? string.Empty;
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        var query = Db.Students.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(_search))
+        {
+            var term = _search.Trim();
+            query = query.Where(s =>
+                (s.StudentNumber != null && s.StudentNumber.Contains(term)) ||
+                (s.Grade != null && s.Grade.Contains(term)) ||
+                (s.School != null && s.School.Contains(term)));
+        }
+
+        var items = await query
+            .OrderBy(s => s.StudentNumber)
+            .Take(500)
+            .Select(s => new StudentRow
+            {
+                StudentNumber = s.StudentNumber ?? string.Empty,
+                Grade = s.Grade ?? string.Empty,
+                School = s.School ?? string.Empty,
+                DisplayLabel = s.StudentName,
+                PickupMode = s.PickupStopId == null ? "Home" : "Catalog stop",
+            })
+            .ToListAsync();
+
+        _rows = items;
+    }
+
+    private sealed class StudentRow
+    {
+        public string StudentNumber { get; set; } = string.Empty;
+        public string Grade { get; set; } = string.Empty;
+        public string School { get; set; } = string.Empty;
+        public string DisplayLabel { get; set; } = string.Empty;
+        public string PickupMode { get; set; } = string.Empty;
+    }
+}

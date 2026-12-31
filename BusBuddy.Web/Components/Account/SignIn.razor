@@ -1,0 +1,67 @@
+@page "/account/signin"
+@rendermode InteractiveServer
+@layout AccountLayout
+@using Microsoft.AspNetCore.Identity
+@using BusBuddy.Core.Identity
+@inject SignInManager<ApplicationUser> SignInManager
+@inject NavigationManager Navigation
+
+<div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-lg dark:border-slate-700 dark:bg-slate-800">
+    <div class="mb-8 text-center">
+        <p class="text-sm font-medium uppercase tracking-wide text-primary-600">BusBuddy</p>
+        <h1 class="mt-2 text-2xl font-semibold text-slate-900 dark:text-white">Sign in</h1>
+        <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">School transportation clerk access</p>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">@_error</div>
+    }
+
+    <EditForm Model="_model" OnValidSubmit="HandleSignInAsync" class="space-y-5">
+        <DataAnnotationsValidator />
+        <div>
+            <label class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">Email</label>
+            <SfTextBox @bind-Value="_model.Email" Placeholder="clerk@district.k12.co.us" CssClass="e-input-group" />
+        </div>
+        <div>
+            <label class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">Password</label>
+            <SfTextBox @bind-Value="_model.Password" Type="InputType.Password" Placeholder="••••••••" />
+        </div>
+        <div class="flex items-center justify-between text-sm">
+            <a href="/account/forgot-password" class="text-primary-600 hover:underline">Forgot password?</a>
+        </div>
+        <SfButton IsPrimary="true" CssClass="e-primary w-full min-h-11 !w-full" Type="ButtonType.Submit">Sign in</SfButton>
+    </EditForm>
+</div>
+
+@code {
+    private readonly SignInModel _model = new();
+    private string? _error;
+
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnUrl { get; set; }
+
+    private async Task HandleSignInAsync()
+    {
+        _error = null;
+        var result = await SignInManager.PasswordSignInAsync(_model.Email, _model.Password, isPersistent: true, lockoutOnFailure: true);
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo(string.IsNullOrWhiteSpace(ReturnUrl) ? "/t/lamar-re2/dashboard" : ReturnUrl, forceLoad: true);
+            return;
+        }
+
+        _error = result.IsLockedOut ? "Account locked. Try again later." : "Invalid email or password.";
+    }
+
+    private sealed class SignInModel
+    {
+        [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.EmailAddress]
+        public string Email { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required]
+        public string Password { get; set; } = string.Empty;
+    }
+}

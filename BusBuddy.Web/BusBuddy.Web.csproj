@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <RootNamespace>BusBuddy.Web</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BusBuddy.Core\BusBuddy.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.1" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="$(EntityFrameworkVersion10)">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.Extensions.AI" Version="10.1.0" />
+    <PackageReference Include="Serilog.AspNetCore" Version="9.0.0" />
+    <PackageReference Include="Serilog.Extensions.Hosting" Version="9.0.0" />
+    <PackageReference Include="Serilog.Sinks.Console" Version="$(SerilogSinksConsoleVersion)" />
+    <PackageReference Include="Syncfusion.Blazor.Grid" Version="$(SyncfusionBlazorVersion)" />
+    <PackageReference Include="Syncfusion.Blazor.Buttons" Version="$(SyncfusionBlazorVersion)" />
+    <PackageReference Include="Syncfusion.Blazor.Inputs" Version="$(SyncfusionBlazorVersion)" />
+    <PackageReference Include="Syncfusion.Blazor.Navigations" Version="$(SyncfusionBlazorVersion)" />
+    <PackageReference Include="Syncfusion.Blazor.Spinner" Version="$(SyncfusionBlazorVersion)" />
+    <PackageReference Include="Syncfusion.Blazor.Themes" Version="$(SyncfusionBlazorVersion)" />
+    <PackageReference Include="Syncfusion.Licensing" Version="$(SyncfusionBlazorVersion)" />
+  </ItemGroup>
+
+</Project>
