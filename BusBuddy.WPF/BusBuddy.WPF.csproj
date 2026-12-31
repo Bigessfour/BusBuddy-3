@@ -59,7 +59,7 @@
 
   <!-- 🏗️ CORE PROJECT REFERENCE -->
   <ItemGroup>
-    <ProjectReference Include="..\BusBuddy.Core\BusBuddy.Core.csproj" />
+    <ProjectReference Include="..\BusBuddy.Core\BusBuddy.Core.csproj" AdditionalProperties="TargetFramework=net9.0" />
   </ItemGroup>
 
   <!-- CleanBeforeBuild target removed - may interfere with executable generation -->
