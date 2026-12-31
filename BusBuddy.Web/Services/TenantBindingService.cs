@@ -64,23 +64,23 @@ public sealed class TenantBindingService(
 
     private async Task<string?> ResolveAuthenticatedUserIdAsync(CancellationToken cancellationToken)
     {
-        var httpUser = httpContextAccessor.HttpContext?.User;
-        if (httpUser?.Identity?.IsAuthenticated == true)
+        var state = await authenticationStateProvider.GetAuthenticationStateAsync();
+        if (state.User.Identity?.IsAuthenticated == true)
         {
-            var fromHttp = httpUser.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (!string.IsNullOrEmpty(fromHttp))
+            var fromCircuit = state.User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!string.IsNullOrEmpty(fromCircuit))
             {
-                return fromHttp;
+                return fromCircuit;
             }
         }
 
-        var state = await authenticationStateProvider.GetAuthenticationStateAsync();
-        if (state.User.Identity?.IsAuthenticated != true)
+        var httpUser = httpContextAccessor.HttpContext?.User;
+        if (httpUser?.Identity?.IsAuthenticated != true)
         {
             return null;
         }
 
-        return state.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return httpUser.FindFirstValue(ClaimTypes.NameIdentifier);
     }
 
     public void RememberSlugCookie(HttpContext http, string slug)
