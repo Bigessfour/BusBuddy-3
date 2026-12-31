@@ -28,8 +28,7 @@ public sealed class TenantResolutionMiddleware(
         }
         else if (IsBlazorCircuitPath(path))
         {
-            var slug = TenantBindingService.ReadSlugCookie(http.Request)
-                ?? TenantBindingService.ReadSlugFromReferer(http.Request);
+            var slug = TenantBindingService.ResolveBlazorCircuitSlug(http.Request);
             if (!string.IsNullOrWhiteSpace(slug))
             {
                 http.Items[TenantResolutionHttpItems.SlugKey] = slug;

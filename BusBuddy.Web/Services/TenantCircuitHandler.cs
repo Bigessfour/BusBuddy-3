@@ -17,18 +17,7 @@ public sealed class TenantCircuitHandler(
             return;
         }
 
-        var slug = TenantBindingService.ReadSlugCookie(http.Request)
-            ?? TenantBindingService.ReadSlugFromReferer(http.Request);
-
-        if (string.IsNullOrWhiteSpace(slug))
-        {
-            var path = http.Request.Path.Value ?? string.Empty;
-            if (TenantPathParser.TryGetSlugFromPath(path.AsSpan(), out var pathSlug))
-            {
-                slug = pathSlug;
-            }
-        }
-
+        var slug = TenantBindingService.ResolveBlazorCircuitSlug(http.Request);
         if (!string.IsNullOrWhiteSpace(slug))
         {
             await tenantBinding.TryBindAuthenticatedMemberAsync(slug, cancellationToken);

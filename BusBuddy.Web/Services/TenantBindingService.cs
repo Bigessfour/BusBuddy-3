@@ -134,4 +134,24 @@ public sealed class TenantBindingService(
         var referer = request.Headers.Referer.ToString();
         return TenantPathParser.TryGetSlugFromUri(referer, out var slug) ? slug : null;
     }
+
+    /// <summary>
+    /// Slug for <c>/_blazor</c> negotiate: referer path (tab URL) first, then request path, cookie last as hint only.
+    /// </summary>
+    public static string? ResolveBlazorCircuitSlug(HttpRequest request)
+    {
+        var fromReferer = ReadSlugFromReferer(request);
+        if (!string.IsNullOrWhiteSpace(fromReferer))
+        {
+            return fromReferer;
+        }
+
+        var path = request.Path.Value ?? string.Empty;
+        if (TenantPathParser.TryGetSlugFromPath(path.AsSpan(), out var pathSlug))
+        {
+            return pathSlug;
+        }
+
+        return ReadSlugCookie(request);
+    }
 }
