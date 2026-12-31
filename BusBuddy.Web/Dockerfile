@@ -8,11 +8,21 @@ COPY BusBuddy.Web/ BusBuddy.Web/
 RUN dotnet restore BusBuddy.Web/BusBuddy.Web.csproj
 RUN dotnet publish BusBuddy.Web/BusBuddy.Web.csproj -c Release -o /app/publish /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+RUN dotnet tool install --global dotnet-ef --version 10.0.1
+ENV PATH="/root/.dotnet/tools:${PATH}"
+RUN dotnet ef migrations bundle \
+    --project BusBuddy.Core/BusBuddy.Core.csproj \
+    --startup-project BusBuddy.Core/BusBuddy.Core.csproj \
+    --framework net10.0 \
+    --self-contained \
+    --runtime linux-x64 \
+    --configuration Release \
+    -o /app/publish/efbundle
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
-RUN adduser --disabled-password --gecos '' appuser && chown -R appuser /app
-USER appuser
-ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
-COPY --from=build /app/publish .
+ENV ASPNETCORE_URLS=http://+:8080
+USER $APP_UID
+COPY --from=build --chown=$APP_UID:$APP_UID /app/publish .
 ENTRYPOINT ["dotnet", "BusBuddy.Web.dll"]

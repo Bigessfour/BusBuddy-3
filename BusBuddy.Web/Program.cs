@@ -39,6 +39,8 @@ builder.Services.AddScoped<ScopedTenantContext>();
 builder.Services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<ScopedTenantContext>());
 builder.Services.AddScoped<IBusBuddyAuthentication, IdentityBusBuddyAuthentication>();
 builder.Services.AddScoped<InviteService>();
+builder.Services.AddScoped<TenantAuthorizationService>();
+builder.Services.AddHostedService<BootstrapAdminHostedService>();
 
 builder.Services.Configure<IdentityOptions>(options =>
 {
