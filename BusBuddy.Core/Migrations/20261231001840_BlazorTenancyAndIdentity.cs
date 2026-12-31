@@ -229,10 +229,23 @@ namespace BusBuddy.Core.Migrations
                     table.PrimaryKey("PK_Tenants", x => x.Id);
                 });
 
-            migrationBuilder.InsertData(
-                table: "Tenants",
-                columns: new[] { "Id", "Slug", "Name", "Status", "TimeZoneId", "MapCenterLatitude", "MapCenterLongitude", "MapZoom" },
-                values: new object[] { TenantIds.LamarRe2, "lamar-re2", "Lamar School District RE-2", "Active", "America/Denver", 38.085d, -102.621d, 12 });
+            // Raw SQL — InsertData fails at apply time because the prior migration model has no Tenants entity.
+            if (MigrationSql.IsNpgsql(migrationBuilder))
+            {
+                migrationBuilder.Sql(
+                    $"""
+                    INSERT INTO "Tenants" ("Id", "Slug", "Name", "Status", "TimeZoneId", "MapCenterLatitude", "MapCenterLongitude", "MapZoom")
+                    VALUES ('{TenantIds.LamarRe2}', 'lamar-re2', 'Lamar School District RE-2', 'Active', 'America/Denver', 38.085, -102.621, 12);
+                    """);
+            }
+            else
+            {
+                migrationBuilder.Sql(
+                    $"""
+                    INSERT INTO [Tenants] ([Id], [Slug], [Name], [Status], [TimeZoneId], [MapCenterLatitude], [MapCenterLongitude], [MapZoom])
+                    VALUES ('{TenantIds.LamarRe2}', N'lamar-re2', N'Lamar School District RE-2', N'Active', N'America/Denver', 38.085, -102.621, 12);
+                    """);
+            }
 
             migrationBuilder.CreateTable(
                 name: "AspNetRoleClaims",
