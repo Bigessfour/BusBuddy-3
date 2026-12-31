@@ -1,10 +1,18 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl ca-certificates \
+    && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+    && apt-get install -y --no-install-recommends nodejs \
+    && rm -rf /var/lib/apt/lists/*
 COPY BusBuddy.sln ./
 COPY Directory.Build.props ./
 COPY global.json ./
 COPY BusBuddy.Core/ BusBuddy.Core/
 COPY BusBuddy.Web/ BusBuddy.Web/
+WORKDIR /src/BusBuddy.Web
+RUN npm ci && npm run build:css
+WORKDIR /src
 RUN dotnet restore BusBuddy.Web/BusBuddy.Web.csproj
 RUN dotnet publish BusBuddy.Web/BusBuddy.Web.csproj -c Release -o /app/publish /p:UseAppHost=false
 

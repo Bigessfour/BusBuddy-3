@@ -1,20 +1,12 @@
 @page "/account/signout"
+@attribute [ExcludeFromInteractiveRouting]
 @layout AccountLayout
-@using Microsoft.AspNetCore.Identity
-@using BusBuddy.Core.Identity
-@inject SignInManager<ApplicationUser> SignInManager
-@inject NavigationManager Navigation
 
 <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-lg dark:border-slate-700 dark:bg-slate-800">
-    <h1 class="text-2xl font-semibold">Sign out?</h1>
-    <p class="mt-2 text-sm text-slate-600">End your clerk session on this device.</p>
-    <SfButton IsPrimary="true" CssClass="mt-6 min-h-11" OnClick="ConfirmAsync">Sign out</SfButton>
+    <h1 class="text-2xl font-semibold text-slate-900 dark:text-white">Sign out?</h1>
+    <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">End your clerk session on this device.</p>
+    <form method="post" action="/account/signout" class="mt-6">
+        <AntiforgeryToken />
+        <button type="submit" class="bb-account-button">Sign out</button>
+    </form>
 </div>
-
-@code {
-    private async Task ConfirmAsync()
-    {
-        await SignInManager.SignOutAsync();
-        Navigation.NavigateTo("/account/signin", forceLoad: true);
-    }
-}
