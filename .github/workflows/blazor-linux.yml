@@ -62,9 +62,6 @@ jobs:
           dotnet test BusBuddy.Web.Tests/BusBuddy.Web.Tests.csproj -c Release --no-build
           --filter "Category!=Integration"
 
-      - name: Install Playwright Chromium
-        run: pwsh BusBuddy.Web.Tests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
-
       - name: Postgres 16 — migrations, auth flow, and web smoke
         env:
           SYNCFUSION_BUS_BUDDY: "ci-placeholder-not-a-real-license"

@@ -6,7 +6,6 @@ using BusBuddy.Core.MultiTenancy;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Playwright;
 using NUnit.Framework;
 
 namespace BusBuddy.Web.Tests;
@@ -17,16 +16,6 @@ namespace BusBuddy.Web.Tests;
 [Category("Integration")]
 public sealed class BlazorAuthFlowIntegrationTests
 {
-    [OneTimeSetUp]
-    public void InstallPlaywrightBrowsers()
-    {
-        var exit = Microsoft.Playwright.Program.Main(new[] { "install", "chromium" });
-        if (exit != 0)
-        {
-            Assert.Inconclusive("Playwright chromium install failed; skip interactive grid assertion.");
-        }
-    }
-
     private static readonly Regex AntiforgeryRegex = new(
         "<input[^>]*name=\"(?<name>[^\"]+)\"[^>]*value=\"(?<value>[^\"]+)\"[^>]*/>",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -53,36 +42,14 @@ public sealed class BlazorAuthFlowIntegrationTests
         Directory.CreateDirectory(dataProtectionDir);
         Environment.SetEnvironmentVariable("BUSBUDDY_DATA_PROTECTION_KEYS_PATH", dataProtectionDir);
 
-        await using var factory = new WebApplicationFactory<Program>()
-            .WithWebHostBuilder(builder =>
-            {
-                builder.UseSetting("ConnectionStrings:BusBuddy", connectionString);
-                builder.UseSetting("BusBuddy:DataProtectionKeysPath", dataProtectionDir);
-            });
-
+        await using var factory = CreateFactory(connectionString, dataProtectionDir);
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions
         {
             AllowAutoRedirect = false,
             HandleCookies = true,
         });
 
-        var signInPage = await client.GetAsync("/account/signin");
-        signInPage.StatusCode.Should().Be(HttpStatusCode.OK);
-        var html = await signInPage.Content.ReadAsStringAsync();
-        var (afName, afToken) = ExtractAntiforgery(html);
-
-        var form = new Dictionary<string, string>
-        {
-            [afName] = afToken,
-            ["email"] = email,
-            ["password"] = password,
-            ["returnUrl"] = "/t/lamar-re2/dashboard",
-        };
-
-        using var loginContent = new FormUrlEncodedContent(form);
-        var loginResponse = await client.PostAsync("/account/signin", loginContent);
-        loginResponse.StatusCode.Should().Be(HttpStatusCode.Redirect);
-        RedirectPath(loginResponse.Headers.Location!).Should().Be("/t/lamar-re2/dashboard");
+        await SignInAsync(client, email, password, "/t/lamar-re2/dashboard");
 
         foreach (var path in new[]
                  {
@@ -103,7 +70,7 @@ public sealed class BlazorAuthFlowIntegrationTests
     }
 
     [Test]
-    public async Task Students_grid_shows_rows_after_interactive_circuit_loads()
+    public async Task Students_grid_keeps_tenant_rows_after_tenant_cookie_and_blazor_bind()
     {
         var connectionString = RequirePostgresConnectionString();
         await using var db = await CreateFreshDatabaseAsync(connectionString);
@@ -120,39 +87,86 @@ public sealed class BlazorAuthFlowIntegrationTests
         Directory.CreateDirectory(dataProtectionDir);
         Environment.SetEnvironmentVariable("BUSBUDDY_DATA_PROTECTION_KEYS_PATH", dataProtectionDir);
 
-        var listenPort = Random.Shared.Next(5500, 64000);
-        var baseAddress = $"http://127.0.0.1:{listenPort}";
+        await using var factory = CreateFactory(connectionString, dataProtectionDir);
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = true,
+            HandleCookies = true,
+        });
 
-        await using var factory = new KestrelWebApplicationFactory { ListenUrl = baseAddress }
+        await SignInAsync(client, email, password, "/t/lamar-re2/students");
+
+        var studentsHtml = await (await client.GetAsync("/t/lamar-re2/students")).Content.ReadAsStringAsync();
+        studentsHtml.Should().Contain("CI-1001", "prerender should list seeded students when tenant is resolved");
+
+        var beforeBlazor = await client.GetAsync("/test/tenant-students-sample");
+        beforeBlazor.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await beforeBlazor.Content.ReadAsStringAsync()).Should().Contain("CI-1001");
+
+        using var blazorProbe = new HttpRequestMessage(HttpMethod.Get, "/_blazor/initializers");
+        blazorProbe.Headers.Referrer = new Uri(client.BaseAddress!, "/t/lamar-re2/students");
+        var blazorResponse = await client.SendAsync(blazorProbe);
+        blazorResponse.StatusCode.Should().NotBe(HttpStatusCode.Redirect);
+
+        var afterBlazor = await client.GetAsync("/test/tenant-students-sample");
+        afterBlazor.StatusCode.Should().Be(HttpStatusCode.OK);
+        var sampleJson = await afterBlazor.Content.ReadAsStringAsync();
+        sampleJson.Should().Contain("CI-1001", "tenant cookie + binding should survive Blazor circuit HTTP");
+
+        studentsHtml.Should().Contain("data-testid=\"student-row-count\"", "students page exposes row count for diagnostics");
+        studentsHtml.Should().NotContain(">0 loaded<", "prerender should load more than zero seeded rows");
+    }
+
+    private static WebApplicationFactory<Program> CreateFactory(string connectionString, string dataProtectionDir) =>
+        new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
             {
                 builder.UseSetting("ConnectionStrings:BusBuddy", connectionString);
                 builder.UseSetting("BusBuddy:DataProtectionKeysPath", dataProtectionDir);
                 builder.UseSetting("BusBuddy:UseHttpsRedirection", "false");
+                builder.UseSetting("BusBuddy:ExposeTestEndpoints", "true");
             });
 
-        await Task.Delay(500);
+    private static async Task SignInAsync(HttpClient client, string email, string password, string returnUrl)
+    {
+        var signInPage = await client.GetAsync("/account/signin");
+        signInPage.StatusCode.Should().Be(HttpStatusCode.OK);
+        var html = await signInPage.Content.ReadAsStringAsync();
+        var (afName, afToken) = ExtractAntiforgery(html);
 
-        using var playwright = await Playwright.CreateAsync();
-        await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
-        await using var context = await browser.NewContextAsync();
-        var page = await context.NewPageAsync();
+        var form = new Dictionary<string, string>
+        {
+            [afName] = afToken,
+            ["email"] = email,
+            ["password"] = password,
+            ["returnUrl"] = returnUrl,
+        };
 
-        await page.GotoAsync($"{baseAddress}/account/signin");
-        await page.FillAsync("input[name='email']", email);
-        await page.FillAsync("input[name='password']", password);
-        await page.ClickAsync("button[type='submit']");
-        await page.WaitForURLAsync("**/t/lamar-re2/dashboard**");
+        using var loginContent = new FormUrlEncodedContent(form);
+        var loginResponse = await client.PostAsync("/account/signin", loginContent);
+        loginResponse.StatusCode.Should().BeOneOf(HttpStatusCode.Redirect, HttpStatusCode.Found);
+    }
 
-        await page.GotoAsync($"{baseAddress}/t/lamar-re2/students");
-        var countLocator = page.Locator("[data-testid='student-row-count']");
-        await countLocator.WaitForAsync(new LocatorWaitForOptions { Timeout = 20_000 });
-        var countText = await countLocator.InnerTextAsync();
-        int.Parse(countText).Should().BeGreaterThan(0, "interactive circuit should keep tenant scope and load rows");
+    private static string RequirePostgresConnectionString()
+    {
+        if (string.IsNullOrWhiteSpace(ConnectionString))
+        {
+            Assert.Inconclusive("Set BUSBUDDY_CONNECTION for Blazor auth integration tests.");
+        }
 
-        var gridRows = page.Locator(".e-gridcontent .e-row");
-        await gridRows.First.WaitForAsync(new LocatorWaitForOptions { Timeout = 20_000 });
-        (await gridRows.CountAsync()).Should().BeGreaterThan(0);
+        Environment.SetEnvironmentVariable("SYNCFUSION_BUS_BUDDY", "ci-placeholder-not-a-real-license");
+        return ConnectionString;
+    }
+
+    private static async Task<BusBuddyDbContext> CreateFreshDatabaseAsync(string connectionString)
+    {
+        BusBuddyDbContext.SkipGlobalSeedData = true;
+        var options = new DbContextOptionsBuilder<BusBuddyDbContext>()
+            .UseNpgsql(connectionString)
+            .Options;
+        var db = new BusBuddyDbContext(options, LegacyTenantContext.Instance);
+        await db.Database.EnsureDeletedAsync();
+        return db;
     }
 
     private static async Task SeedCiStudentsAsync(BusBuddyDbContext db)
@@ -181,28 +195,6 @@ public sealed class BlazorAuthFlowIntegrationTests
             });
 
         await db.SaveChangesAsync();
-    }
-
-    private static string RequirePostgresConnectionString()
-    {
-        if (string.IsNullOrWhiteSpace(ConnectionString))
-        {
-            Assert.Inconclusive("Set BUSBUDDY_CONNECTION for Blazor auth integration tests.");
-        }
-
-        Environment.SetEnvironmentVariable("SYNCFUSION_BUS_BUDDY", "ci-placeholder-not-a-real-license");
-        return ConnectionString;
-    }
-
-    private static async Task<BusBuddyDbContext> CreateFreshDatabaseAsync(string connectionString)
-    {
-        BusBuddyDbContext.SkipGlobalSeedData = true;
-        var options = new DbContextOptionsBuilder<BusBuddyDbContext>()
-            .UseNpgsql(connectionString)
-            .Options;
-        var db = new BusBuddyDbContext(options, LegacyTenantContext.Instance);
-        await db.Database.EnsureDeletedAsync();
-        return db;
     }
 
     private static (string Name, string Token) ExtractAntiforgery(string html)

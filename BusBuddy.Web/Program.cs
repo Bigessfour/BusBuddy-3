@@ -152,6 +152,36 @@ app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapAccountEndpoints();
+
+if (app.Configuration.GetValue("BusBuddy:ExposeTestEndpoints", false))
+{
+    app.MapGet("/test/tenant-students-sample", async (
+        TenantBindingService tenantBinding,
+        BusBuddyDbContext db,
+        HttpContext http) =>
+    {
+        if (http.User.Identity?.IsAuthenticated != true)
+        {
+            return Results.Unauthorized();
+        }
+
+        var slug = TenantBindingService.ReadSlugCookie(http.Request)
+            ?? TenantBindingService.ReadSlugFromReferer(http.Request);
+        if (string.IsNullOrWhiteSpace(slug)
+            || !await tenantBinding.TryBindAuthenticatedMemberAsync(slug, http.RequestAborted))
+        {
+            return Results.Ok(Array.Empty<string>());
+        }
+
+        var numbers = await db.Students.AsNoTracking()
+            .OrderBy(s => s.StudentNumber)
+            .Take(5)
+            .Select(s => s.StudentNumber ?? string.Empty)
+            .ToListAsync(http.RequestAborted);
+        return Results.Ok(numbers);
+    });
+}
+
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
