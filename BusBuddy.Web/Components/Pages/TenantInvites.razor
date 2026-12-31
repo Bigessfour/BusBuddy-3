@@ -1,0 +1,175 @@
+@page "/t/lamar-re2/invites"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@using BusBuddy.Core.Identity
+@using BusBuddy.Core.MultiTenancy
+@using BusBuddy.Web.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+@inject InviteService Invites
+@inject TenantAuthorizationService TenantAuth
+@inject AuthenticationStateProvider AuthState
+@inject NavigationManager Navigation
+
+@if (!_authorized)
+{
+    <BusBuddy.Web.Components.Account.AccessDenied />
+}
+else
+{
+    <div class="mb-6">
+        <h1 class="text-xl font-semibold text-slate-900 dark:text-white">Team invitations</h1>
+        <p class="mt-1 text-sm text-slate-500">Invite-only access · district administrators</p>
+    </div>
+
+    <div class="mb-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-950">
+        <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">New invite</h2>
+        <EditForm Model="_create" OnValidSubmit="CreateInviteAsync" class="mt-4 space-y-4">
+            <DataAnnotationsValidator />
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <label class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">Email</label>
+                    <SfTextBox @bind-Value="_create.Email" Placeholder="clerk@district.k12.co.us" />
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">Role</label>
+                    <select @bind="_create.Role" class="e-input min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm dark:border-slate-600 dark:bg-slate-900">
+                        @foreach (var role in _roleOptions)
+                        {
+                            <option value="@role.Value">@role.Label</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            @if (!string.IsNullOrEmpty(_createError))
+            {
+                <p class="text-sm text-red-600" role="alert">@_createError</p>
+            }
+            <SfButton IsPrimary="true" CssClass="min-h-11">Create invite</SfButton>
+        </EditForm>
+        @if (!string.IsNullOrEmpty(_lastInviteLink))
+        {
+            <div class="mt-4 rounded-lg border border-primary-200 bg-primary-50 p-3 text-sm text-primary-900 dark:border-primary-900 dark:bg-slate-900 dark:text-primary-100">
+                <p class="font-medium">Share this link once (expires in 7 days):</p>
+                <p class="mt-2 break-all font-mono text-xs">@_lastInviteLink</p>
+            </div>
+        }
+    </div>
+
+    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-950">
+        <SfGrid TValue="InviteRow" DataSource="_rows" AllowPaging="true" Height="auto">
+            <GridPageSettings PageSize="15" />
+            <GridColumns>
+                <GridColumn Field="@nameof(InviteRow.Email)" HeaderText="Email" Width="220" />
+                <GridColumn Field="@nameof(InviteRow.Role)" HeaderText="Role" Width="140" />
+                <GridColumn Field="@nameof(InviteRow.Status)" HeaderText="Status" Width="120" />
+                <GridColumn Field="@nameof(InviteRow.ExpiresAt)" HeaderText="Expires" Width="160" Format="yyyy-MM-dd HH:mm" />
+                <GridColumn HeaderText="" Width="120">
+                    <Template Context="row">
+                        @if (row is InviteRow { CanRevoke: true } invite)
+                        {
+                            <SfButton CssClass="e-outline e-small" OnClick="@(() => RevokeAsync(invite.Id))">Revoke</SfButton>
+                        }
+                    </Template>
+                </GridColumn>
+            </GridColumns>
+        </SfGrid>
+    </div>
+}
+
+@code {
+    private static readonly Guid LamarTenantId = TenantIds.LamarRe2;
+
+    private bool _authorized;
+    private string? _userId;
+    private string? _createError;
+    private string? _lastInviteLink;
+    private List<InviteRow> _rows = new();
+    private readonly CreateInviteModel _create = new() { Role = TenantRole.TransportationClerk };
+
+    private readonly List<RoleOption> _roleOptions =
+    [
+        new("Transportation clerk", TenantRole.TransportationClerk),
+        new("District admin", TenantRole.DistrictAdmin),
+        new("Read only", TenantRole.ReadOnly),
+        new("Fleet maintenance", TenantRole.FleetMaintenance),
+    ];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _authorized = await TenantAuth.CanManageInvitesAsync(LamarTenantId);
+        if (!_authorized)
+        {
+            return;
+        }
+
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _userId = state.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        var invites = await Invites.ListInvitesForTenantAsync(LamarTenantId);
+        var now = DateTimeOffset.UtcNow;
+        _rows = invites.Select(i => new InviteRow
+        {
+            Id = i.Id,
+            Email = i.Email,
+            Role = i.Role.ToString(),
+            ExpiresAt = i.ExpiresAt.UtcDateTime,
+            Status = i.AcceptedAt is not null
+                ? "Accepted"
+                : i.ExpiresAt < now ? "Expired" : "Pending",
+            CanRevoke = i.AcceptedAt is null && i.ExpiresAt >= now,
+        }).ToList();
+    }
+
+    private async Task CreateInviteAsync()
+    {
+        _createError = null;
+        _lastInviteLink = null;
+        if (string.IsNullOrEmpty(_userId))
+        {
+            _createError = "Sign in required.";
+            return;
+        }
+
+        var invite = await Invites.CreateInviteAsync(
+            _create.Email,
+            LamarTenantId,
+            _create.Role,
+            _userId);
+        var baseUri = Navigation.BaseUri.TrimEnd('/');
+        _lastInviteLink = $"{baseUri}/account/accept-invite?token={Uri.EscapeDataString(invite.Token)}";
+        _create.Email = string.Empty;
+        await ReloadAsync();
+    }
+
+    private async Task RevokeAsync(Guid id)
+    {
+        await Invites.RevokeInviteAsync(id, LamarTenantId);
+        await ReloadAsync();
+    }
+
+    private sealed class CreateInviteModel
+    {
+        [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.EmailAddress]
+        public string Email { get; set; } = string.Empty;
+
+        public TenantRole Role { get; set; }
+    }
+
+    private sealed record RoleOption(string Label, TenantRole Value);
+
+    private sealed class InviteRow
+    {
+        public Guid Id { get; set; }
+        public string Email { get; set; } = string.Empty;
+        public string Role { get; set; } = string.Empty;
+        public string Status { get; set; } = string.Empty;
+        public DateTime ExpiresAt { get; set; }
+        public bool CanRevoke { get; set; }
+    }
+}

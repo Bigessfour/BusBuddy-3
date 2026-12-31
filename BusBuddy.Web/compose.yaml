@@ -5,13 +5,18 @@ services:
       dockerfile: BusBuddy.Web/Dockerfile
     container_name: busbuddy-web
     restart: unless-stopped
+    ports:
+      - "${BUSBUDDY_WEB_HOST_PORT:-8081}:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       BUSBUDDY_CONNECTION: Host=busbuddy-db;Port=5432;Database=busbuddy;Username=busbuddy_app;Password=${BUSBUDDY_APP_PASSWORD}
+      ConnectionStrings__BusBuddy: Host=busbuddy-db;Port=5432;Database=busbuddy;Username=busbuddy_app;Password=${BUSBUDDY_APP_PASSWORD}
       SYNCFUSION_BUS_BUDDY: ${SYNCFUSION_BUS_BUDDY}
       MAPBOX_TOKEN: ${MAPBOX_TOKEN}
-      ConnectionStrings__BusBuddy: Host=busbuddy-db;Port=5432;Database=busbuddy;Username=busbuddy_app;Password=${BUSBUDDY_APP_PASSWORD}
       Mapbox__AccessToken: ${MAPBOX_TOKEN}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      BOOTSTRAP_TENANT_SLUG: ${BOOTSTRAP_TENANT_SLUG:-lamar-re2}
     networks:
       - busbuddy
 networks:

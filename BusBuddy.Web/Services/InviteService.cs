@@ -86,4 +86,36 @@ public sealed class InviteService(
                 i => i.Token == token && i.AcceptedAt == null && i.ExpiresAt >= DateTimeOffset.UtcNow,
                 cancellationToken);
     }
+
+    public async Task<IReadOnlyList<UserInvite>> ListInvitesForTenantAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = adminDbFactory();
+        db.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
+        return await db.UserInvites.AsNoTracking()
+            .Where(i => i.TenantId == tenantId)
+            .OrderByDescending(i => i.ExpiresAt)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<bool> RevokeInviteAsync(
+        Guid inviteId,
+        Guid tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = adminDbFactory();
+        db.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.TrackAll;
+        var invite = await db.UserInvites.FirstOrDefaultAsync(
+            i => i.Id == inviteId && i.TenantId == tenantId,
+            cancellationToken);
+        if (invite is null || invite.AcceptedAt is not null)
+        {
+            return false;
+        }
+
+        db.UserInvites.Remove(invite);
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
 }

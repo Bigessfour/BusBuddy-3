@@ -25,12 +25,29 @@ dotnet run --project BusBuddy.Web
 
 Open `/account/signin`, then `/t/lamar-re2/students`.
 
+## First district administrator
+
+The app is **invite-only**. For an empty tenant (no `TenantMemberships` yet), set **once** at startup:
+
+| Variable | Purpose |
+| -------- | ------- |
+| `BOOTSTRAP_ADMIN_EMAIL` | Email for the first district admin |
+| `BOOTSTRAP_ADMIN_PASSWORD` | Strong password (unset from `.env` after first successful boot) |
+| `BOOTSTRAP_TENANT_SLUG` | Defaults to `lamar-re2` |
+
+Bootstrap runs only when the tenant exists and has **zero** members. After that, use **Invites** (`/t/lamar-re2/invites`) as a district admin to add clerks.
+
 ## Deploy on Docker VM 100 (`/opt/busbuddy`)
 
 Production/staging Postgres already runs as `busbuddy-db` on the external Docker network `busbuddy` (port 5432 **not** published).
 
 1. Copy `BusBuddy.Web/compose.yaml` into `/opt/busbuddy/compose.yaml` (merge with existing `db` service if present — **do not** publish Postgres).
-2. Create `/opt/busbuddy/.env` (mode `600`) with `BUSBUDDY_APP_PASSWORD`, `SYNCFUSION_BUS_BUDDY`, `MAPBOX_TOKEN`.
+2. Create `/opt/busbuddy/.env` (mode `600`) with at least:
+   - `BUSBUDDY_APP_PASSWORD`
+   - `SYNCFUSION_BUS_BUDDY`
+   - `MAPBOX_TOKEN`
+   - `BUSBUDDY_WEB_HOST_PORT=8081` (default in compose; 8080 is often taken on the VM)
+   - For first login: `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` (remove password after boot)
 3. Build and start the web container on the `busbuddy` network:
 
 ```bash
@@ -39,11 +56,54 @@ docker compose build app
 docker compose up -d app
 ```
 
-4. Run EF migrations once from an admin workstation or migration job against the same database (additive `BlazorTenancyAndIdentity` migration).
-5. Place a reverse proxy (Caddy/nginx) in front with HTTPS, HSTS, and WebSocket pass-through for Blazor Server.
+4. Apply EF migrations **once** against the live database (see below).
+5. Place a reverse proxy (Caddy/nginx) in front with HTTPS, HSTS, and WebSocket pass-through for Blazor Server (proxy to `127.0.0.1:${BUSBUDDY_WEB_HOST_PORT}`).
 
-The app container runs as a non-root user and expects TLS termination at the proxy (`UseForwardedHeaders` enabled).
+The app container runs as the base image non-root user (`USER $APP_UID`) and expects TLS termination at the proxy (`UseForwardedHeaders` enabled).
+
+### Live database migration order (additive, no edits to old migrations)
+
+On a database that already has WPF history, `dotnet ef database update` applies migrations **in timestamp order**, for example:
+
+1. `20261031190000_DropStudentSchedules` (and any earlier pending migrations)
+2. `DriverSchoolBusEndorsement`, `RouteAideName`, `DutyEvents`, …
+3. `20261231001840_BlazorTenancyAndIdentity` — **additive only**: new Identity/tenant tables, `TenantId` columns with defaults, Postgres backfill to Lamar RE-2; no drops of clerk domain tables.
+
+**Safety:** `BlazorTenancyAndIdentity` does not remove or rename existing student/route/bus schema from prior migrations; it extends the model for multi-tenancy and Identity. Review the migration file before production if your DB has non-standard data.
+
+### Running migrations on the VM
+
+The published image includes a self-contained **`efbundle`** binary (built in `BusBuddy.Web/Dockerfile`). Run it from the same network as Postgres, with the same connection string the app uses:
+
+```bash
+docker compose run --rm \
+  -e BUSBUDDY_CONNECTION="Host=busbuddy-db;Port=5432;Database=busbuddy;Username=busbuddy_app;Password=${BUSBUDDY_APP_PASSWORD}" \
+  --entrypoint /app/efbundle \
+  app
+```
+
+Or from a workstation with .NET 10 SDK:
+
+```bash
+dotnet ef database update \
+  --project BusBuddy.Core \
+  --startup-project BusBuddy.Web \
+  --framework net10.0 \
+  --connection "$BUSBUDDY_CONNECTION"
+```
+
+To generate a one-off bundle locally:
+
+```bash
+dotnet ef migrations bundle \
+  --project BusBuddy.Core \
+  --startup-project BusBuddy.Core \
+  --framework net10.0 \
+  --self-contained \
+  --runtime linux-x64 \
+  -o ./efbundle
+```
 
 ## UI Kit
 
-Access pages follow **Essential Blazor UI Kit** Tailwind layouts (SignIn1-style card, ForgotPassword blocks, SignOut confirmation, Access denied adapted from SignOut). Shell uses sidebar + header patterns; students list uses Grid block conventions (search left, read-only grid, 25-row pages).
+Access pages follow **Essential Blazor UI Kit** Tailwind layouts (SignIn1-style card, ForgotPassword blocks, SignOut confirmation, Access denied adapted from SignOut). Shell uses sidebar + header patterns; students list and invites use Grid block conventions (search/filters, paging, action columns).
