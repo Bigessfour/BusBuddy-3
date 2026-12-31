@@ -48,16 +48,21 @@ Production/staging Postgres already runs as `busbuddy-db` on the external Docker
    - `MAPBOX_TOKEN`
    - `BUSBUDDY_WEB_HOST_PORT=8081` (default in compose; 8080 is often taken on the VM)
    - For first login: `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` (remove password after boot)
-3. Build and start the web container on the `busbuddy` network:
+3. Build the image:
 
 ```bash
 cd /opt/busbuddy
 docker compose build app
+```
+
+4. Apply EF migrations **once** against the live database (see below) **before** leaving the app running with bootstrap credentials — bootstrap skips quietly if Identity/tenant tables are missing, but the app should not be your only migration step.
+5. Start the web container on the `busbuddy` network:
+
+```bash
 docker compose up -d app
 ```
 
-4. Apply EF migrations **once** against the live database (see below).
-5. Place a reverse proxy (Caddy/nginx) in front with HTTPS, HSTS, and WebSocket pass-through for Blazor Server (proxy to `127.0.0.1:${BUSBUDDY_WEB_HOST_PORT}`).
+6. Place a reverse proxy (Caddy/nginx) in front with HTTPS, HSTS, and WebSocket pass-through for Blazor Server (proxy to `127.0.0.1:${BUSBUDDY_WEB_HOST_PORT}`).
 
 The app container runs as the base image non-root user (`USER $APP_UID`) and expects TLS termination at the proxy (`UseForwardedHeaders` enabled).
 
