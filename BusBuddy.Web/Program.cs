@@ -4,7 +4,11 @@ using BusBuddy.Core.Utilities;
 using BusBuddy.Core.Identity;
 using BusBuddy.Core.MultiTenancy;
 using BusBuddy.Web.Components;
+using BusBuddy.Web.Endpoints;
 using BusBuddy.Web.Services;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Server;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -24,10 +28,32 @@ if (string.IsNullOrWhiteSpace(syncfusionLicense))
 
 SyncfusionLicenseProvider.RegisterLicense(syncfusionLicense);
 
-builder.Host.UseSerilog((ctx, cfg) => cfg
-    .ReadFrom.Configuration(ctx.Configuration)
-    .Filter.With<StudentNameLogFilter>()
-    .Enrich.FromLogContext());
+builder.Host.UseSerilog((ctx, cfg) =>
+{
+    cfg.ReadFrom.Configuration(ctx.Configuration)
+        .Filter.With<StudentNameLogFilter>()
+        .Enrich.FromLogContext();
+    if (!ctx.Configuration.GetSection("Serilog:WriteTo").Exists())
+    {
+        cfg.WriteTo.Console();
+    }
+});
+
+var dataProtectionKeysPath = Environment.GetEnvironmentVariable("BUSBUDDY_DATA_PROTECTION_KEYS_PATH")
+    ?? builder.Configuration["BusBuddy:DataProtectionKeysPath"]
+    ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".aspnet", "DataProtection-Keys");
+try
+{
+    Directory.CreateDirectory(dataProtectionKeysPath);
+}
+catch (UnauthorizedAccessException) when (dataProtectionKeysPath == "/keys")
+{
+    throw new InvalidOperationException(
+        "Cannot create /keys for Data Protection. Set BUSBUDDY_DATA_PROTECTION_KEYS_PATH or mount a writable volume.");
+}
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysPath))
+    .SetApplicationName("BusBuddy.Web");
 
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
@@ -86,6 +112,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 builder.Services.AddAuthentication();
 builder.Services.AddAuthorization();
 builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddScoped<AuthenticationStateProvider, ServerAuthenticationStateProvider>();
 
 builder.Services.AddSingleton<IChatClient, DisabledChatClient>();
 builder.Services.AddSyncfusionBlazor();
@@ -117,6 +144,7 @@ app.UseAuthorization();
 app.UseAntiforgery();
 
 app.MapStaticAssets();
+app.MapAccountEndpoints();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

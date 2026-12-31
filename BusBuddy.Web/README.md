@@ -25,6 +25,20 @@ dotnet run --project BusBuddy.Web
 
 Open `/account/signin`, then `/t/lamar-re2/students`.
 
+### CSS (Tailwind)
+
+Account and shell layouts use compiled Tailwind (not the CDN). After changing Razor markup or `wwwroot/css/tailwind.input.css`:
+
+```bash
+cd BusBuddy.Web && npm ci && npm run build:css
+```
+
+Docker production builds run the same step during `docker compose build app`.
+
+## Sign-in and cookies
+
+Account pages (`/account/signin`, sign-out, accept-invite) are **static SSR** forms that POST to minimal API endpoints. They do not run on the interactive Blazor Server circuit, so Identity can set auth cookies without `Headers are read-only` failures. Clerk pages (`/t/.../students`, map, invites) stay interactive where Syncfusion components need it.
+
 ## First district administrator
 
 The app is **invite-only**. For an empty tenant (no `TenantMemberships` yet), set **once** at startup:
@@ -65,6 +79,14 @@ docker compose up -d app
 6. Place a reverse proxy (Caddy/nginx) in front with HTTPS, HSTS, and WebSocket pass-through for Blazor Server (proxy to `127.0.0.1:${BUSBUDDY_WEB_HOST_PORT}`).
 
 The app container runs as the base image non-root user (`USER $APP_UID`) and expects TLS termination at the proxy (`UseForwardedHeaders` enabled).
+
+### Data Protection keys (`/keys` volume)
+
+Auth cookies and antiforgery tokens are encrypted with ASP.NET Data Protection keys. In production the app persists keys to **`/keys`** (Docker volume `busbuddy-data-protection` in `compose.yaml`). Override with `BUSBUDDY_DATA_PROTECTION_KEYS_PATH` or `BusBuddy:DataProtectionKeysPath`. **Back up this volume** — losing it invalidates all sessions and resets invite tokens tied to the old key ring.
+
+### Logs
+
+`appsettings.json` ships with **Serilog → Console** (no secrets, no student PII in default templates). View with `docker compose logs -f app`. Bootstrap and HTTP request logs appear here after deploy.
 
 ### Live database migration order (additive, no edits to old migrations)
 

@@ -53,6 +53,7 @@ BusBuddy streamlines school transportation operations through route management, 
     - In VM: Install .NET 9 SDK (ARM64 if Apple Silicon). Open `C:\dev\BusBuddy-3`.
     - Build/run `BusBuddy.WPF` from that NTFS tree (or use the helper below from your Mac).
 - **Docker on Mac**: Use `docker compose` (see below) for Postgres and test isolation. Accessible from VM via Mac host IP (usually `192.168.64.1` on UTM shared net).
+- **Blazor web (Linux VM / Docker)**: [BusBuddy.Web/README.md](BusBuddy.Web/README.md) — compose, migrations, Data Protection volume `/keys`, and clerk sign-in.
 - **Keys & secrets**: Loaded from **macOS Passwords** at startup (`LoadApiKeysFromMacPasswords()`). See [Documentation/GCP-GEE-SECRETS-AND-AUTH.md](Documentation/GCP-GEE-SECRETS-AND-AUTH.md) and [AGENTS.md](AGENTS.md). Earth Engine is not used.
 
 **To launch the WPF UI from your Mac terminal (the "dotnet run" experience for this hybrid setup):**

@@ -37,6 +37,18 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: BusBuddy.Web/package-lock.json
+
+      - name: Build Tailwind CSS
+        working-directory: BusBuddy.Web
+        run: |
+          npm ci
+          npm run build:css
+
       - name: Restore
         run: dotnet restore BusBuddy.Web.Tests/BusBuddy.Web.Tests.csproj
 
@@ -50,13 +62,13 @@ jobs:
           dotnet test BusBuddy.Web.Tests/BusBuddy.Web.Tests.csproj -c Release --no-build
           --filter "Category!=Integration"
 
-      - name: Postgres 16 — apply all migrations + web smoke
+      - name: Postgres 16 — migrations, auth flow, and web smoke
         env:
           SYNCFUSION_BUS_BUDDY: "ci-placeholder-not-a-real-license"
           BUSBUDDY_CONNECTION: Host=localhost;Port=5432;Database=busbuddy_ci_fresh;Username=busbuddy;Password=busbuddy_dev
         run: >
           dotnet test BusBuddy.Web.Tests/BusBuddy.Web.Tests.csproj -c Release --no-build
-          --filter "FullyQualifiedName~PostgresMigrationsIntegrationTests"
+          --filter "FullyQualifiedName~PostgresMigrationsIntegrationTests|FullyQualifiedName~BlazorAuthFlowIntegrationTests"
 
       - name: Docker build (publish + efbundle)
         run: docker build -f BusBuddy.Web/Dockerfile .

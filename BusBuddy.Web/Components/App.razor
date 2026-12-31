@@ -6,24 +6,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
     <ResourcePreloader />
-    <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
-    <script>
-        tailwind.config = { darkMode: 'class' };
-    </script>
+    <link rel="stylesheet" href="@Assets["css/tailwind.css"]" />
     <link href="_content/Syncfusion.Blazor.Themes/tailwind3.css" rel="stylesheet" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["BusBuddy.Web.styles.css"]" />
     <ImportMap />
     <link rel="icon" type="image/png" href="favicon.png" />
-    <HeadOutlet @rendermode="InteractiveServer" />
+    <HeadOutlet />
 </head>
 
 <body class="h-full">
-    <Routes @rendermode="InteractiveServer" />
+    <Routes />
     <ReconnectModal />
     <script src="_content/Syncfusion.Blazor.Core/scripts/syncfusion-blazor.min.js" defer></script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
-    <script src="js/mapboxInterop.js" defer></script>
 </body>
 
 </html>
