@@ -18,7 +18,6 @@ public sealed class TenantBindingService(
     public const string ActiveTenantSlugCookie = "busbuddy.tenant.slug";
 
     private readonly SemaphoreSlim _bindGate = new(1, 1);
-    private int _bindEpoch;
 
     public async Task<bool> TryBindAuthenticatedMemberAsync(
         string slug,
@@ -29,26 +28,15 @@ public sealed class TenantBindingService(
             return false;
         }
 
-        var epoch = Interlocked.Increment(ref _bindEpoch);
         await _bindGate.WaitAsync(cancellationToken);
         try
         {
-            if (!IsCurrentBind(epoch))
-            {
-                return await IsCurrentlyBoundToSlugAsync(slug, cancellationToken);
-            }
-
             if (tenantContext.TenantId is Guid boundId)
             {
                 var boundSlug = await LookupSlugAsync(boundId, cancellationToken);
                 if (string.Equals(boundSlug, slug, StringComparison.OrdinalIgnoreCase))
                 {
                     return true;
-                }
-
-                if (!IsCurrentBind(epoch))
-                {
-                    return await IsCurrentlyBoundToSlugAsync(slug, cancellationToken);
                 }
 
                 tenantContext.Clear();
@@ -58,11 +46,6 @@ public sealed class TenantBindingService(
             if (string.IsNullOrEmpty(userId))
             {
                 return false;
-            }
-
-            if (!IsCurrentBind(epoch))
-            {
-                return await IsCurrentlyBoundToSlugAsync(slug, cancellationToken);
             }
 
             await using var db = adminDbFactory();
@@ -84,11 +67,6 @@ public sealed class TenantBindingService(
                 return false;
             }
 
-            if (!IsCurrentBind(epoch))
-            {
-                return await IsCurrentlyBoundToSlugAsync(slug, cancellationToken);
-            }
-
             tenantContext.SetTenant(tenant.Id);
             return true;
         }
@@ -98,8 +76,6 @@ public sealed class TenantBindingService(
         }
     }
 
-    private bool IsCurrentBind(int epoch) => epoch == Volatile.Read(ref _bindEpoch);
-
     private async Task<string?> LookupSlugAsync(Guid tenantId, CancellationToken cancellationToken)
     {
         await using var checkDb = adminDbFactory();
@@ -108,17 +84,6 @@ public sealed class TenantBindingService(
             .Where(t => t.Id == tenantId)
             .Select(t => t.Slug)
             .FirstOrDefaultAsync(cancellationToken);
-    }
-
-    private async Task<bool> IsCurrentlyBoundToSlugAsync(string slug, CancellationToken cancellationToken)
-    {
-        if (tenantContext.TenantId is not Guid boundId)
-        {
-            return false;
-        }
-
-        var boundSlug = await LookupSlugAsync(boundId, cancellationToken);
-        return string.Equals(boundSlug, slug, StringComparison.OrdinalIgnoreCase);
     }
 
     private async Task<string?> ResolveAuthenticatedUserIdAsync(CancellationToken cancellationToken)
