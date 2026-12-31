@@ -3,8 +3,10 @@
 @attribute [Authorize]
 @using BusBuddy.Core.Data
 @using BusBuddy.Core.Models
+@using BusBuddy.Web.Services
 @inject BusBuddyDbContext Db
 @inject TenantBindingService TenantBinding
+@inject ScopedTenantContext TenantContext
 
 <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
     <div class="flex-1 max-w-md">
@@ -32,13 +34,31 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        if (!await TenantBinding.TryBindAuthenticatedMemberAsync(TenantSlug))
+        var slug = TenantSlug;
+        if (string.IsNullOrWhiteSpace(slug))
         {
             _rows = new();
             return;
         }
 
-        await ReloadAsync();
+        if (!await TenantBinding.TryBindAuthenticatedMemberAsync(slug))
+        {
+            if (IsStale(slug, bindGeneration: null))
+            {
+                return;
+            }
+
+            _rows = new();
+            return;
+        }
+
+        var bindGeneration = TenantContext.BindGeneration;
+        if (IsStale(slug, bindGeneration))
+        {
+            return;
+        }
+
+        await ReloadForNavigationAsync(slug, bindGeneration);
     }
 
     private async Task OnSearchInput(InputEventArgs args)
@@ -47,7 +67,23 @@
         await ReloadAsync();
     }
 
+    private async Task ReloadForNavigationAsync(string slug, int bindGeneration)
+    {
+        var items = await QueryStudentRowsAsync();
+        if (IsStale(slug, bindGeneration))
+        {
+            return;
+        }
+
+        _rows = items;
+    }
+
     private async Task ReloadAsync()
+    {
+        _rows = await QueryStudentRowsAsync();
+    }
+
+    private async Task<List<StudentRow>> QueryStudentRowsAsync()
     {
         var query = Db.Students.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(_search))
@@ -72,8 +108,12 @@
             })
             .ToListAsync();
 
-        _rows = items;
+        return items;
     }
+
+    private bool IsStale(string slug, int? bindGeneration) =>
+        !string.Equals(TenantSlug, slug, StringComparison.OrdinalIgnoreCase)
+        || (bindGeneration is int gen && TenantContext.BindGeneration != gen);
 
     private sealed class StudentRow
     {

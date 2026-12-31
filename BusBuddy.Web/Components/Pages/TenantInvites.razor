@@ -100,19 +100,43 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
+        var slug = TenantSlug;
         _lastInviteLink = null;
         _createError = null;
 
-        if (!await TenantBinding.TryBindAuthenticatedMemberAsync(TenantSlug)
-            || TenantContext.TenantId is not Guid tenantId)
+        if (string.IsNullOrWhiteSpace(slug))
         {
             _authorized = false;
             _rows = new();
             return;
         }
 
+        if (!await TenantBinding.TryBindAuthenticatedMemberAsync(slug)
+            || TenantContext.TenantId is not Guid tenantId)
+        {
+            if (IsStale(slug, bindGeneration: null))
+            {
+                return;
+            }
+
+            _authorized = false;
+            _rows = new();
+            return;
+        }
+
+        var bindGeneration = TenantContext.BindGeneration;
+        if (IsStale(slug, bindGeneration))
+        {
+            return;
+        }
+
         _tenantId = tenantId;
         _authorized = await TenantAuth.CanManageInvitesAsync(_tenantId);
+        if (IsStale(slug, bindGeneration))
+        {
+            return;
+        }
+
         if (!_authorized)
         {
             _rows = new();
@@ -120,15 +144,37 @@ else
         }
 
         var state = await AuthState.GetAuthenticationStateAsync();
+        if (IsStale(slug, bindGeneration))
+        {
+            return;
+        }
+
         _userId = state.User.FindFirstValue(ClaimTypes.NameIdentifier);
-        await ReloadAsync();
+        var rows = await LoadInviteRowsAsync(_tenantId);
+        if (IsStale(slug, bindGeneration))
+        {
+            return;
+        }
+
+        _rows = rows;
     }
 
-    private async Task ReloadAsync()
+    private bool IsStale(string slug, int? bindGeneration) =>
+        !string.Equals(TenantSlug, slug, StringComparison.OrdinalIgnoreCase)
+        || (bindGeneration is int gen && TenantContext.BindGeneration != gen);
+
+    private Task ReloadAsync() => ReloadAsync(_tenantId);
+
+    private async Task ReloadAsync(Guid tenantId)
     {
-        var invites = await Invites.ListInvitesForTenantAsync(_tenantId);
+        _rows = await LoadInviteRowsAsync(tenantId);
+    }
+
+    private async Task<List<InviteRow>> LoadInviteRowsAsync(Guid tenantId)
+    {
+        var invites = await Invites.ListInvitesForTenantAsync(tenantId);
         var now = DateTimeOffset.UtcNow;
-        _rows = invites.Select(i => new InviteRow
+        return invites.Select(i => new InviteRow
         {
             Id = i.Id,
             Email = i.Email,
