@@ -4,9 +4,7 @@ using BusBuddy.Core.Data;
 using BusBuddy.Core.Models;
 using BusBuddy.Core.MultiTenancy;
 using FluentAssertions;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Playwright;
 using NUnit.Framework;
@@ -125,17 +123,15 @@ public sealed class BlazorAuthFlowIntegrationTests
         var listenPort = Random.Shared.Next(5500, 64000);
         var baseAddress = $"http://127.0.0.1:{listenPort}";
 
-        await using var factory = new WebApplicationFactory<Program>()
+        await using var factory = new KestrelWebApplicationFactory { ListenUrl = baseAddress }
             .WithWebHostBuilder(builder =>
             {
                 builder.UseSetting("ConnectionStrings:BusBuddy", connectionString);
                 builder.UseSetting("BusBuddy:DataProtectionKeysPath", dataProtectionDir);
                 builder.UseSetting("BusBuddy:UseHttpsRedirection", "false");
-                builder.UseUrls(baseAddress);
-                builder.ConfigureKestrel(options => options.ListenLocalhost(listenPort));
             });
 
-        _ = factory.CreateClient();
+        await Task.Delay(500);
 
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
