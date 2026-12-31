@@ -103,13 +103,16 @@ public sealed class PostgresMigrationsIntegrationTests
 
         var dashboard = await client.GetAsync("/t/lamar-re2/dashboard");
         dashboard.StatusCode.Should().Be(System.Net.HttpStatusCode.Redirect);
-        dashboard.Headers.Location!.ToString().Should().StartWith("/account/signin");
+        RedirectPath(dashboard.Headers.Location!).Should().StartWith("/account/signin");
 
         var missing = await client.GetAsync("/t/unknown-district/dashboard");
         missing.StatusCode.Should().Be(System.Net.HttpStatusCode.Redirect);
-        missing.Headers.Location!.ToString().Should().StartWith("/tenant-not-found");
+        RedirectPath(missing.Headers.Location!).Should().StartWith("/tenant-not-found");
 
         var setupPage = await client.GetAsync("/tenant-setup-required");
         setupPage.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
     }
+
+    private static string RedirectPath(Uri location) =>
+        location.IsAbsoluteUri ? location.PathAndQuery : location.OriginalString;
 }
