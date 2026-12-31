@@ -9,14 +9,14 @@ internal sealed class KestrelWebApplicationFactory : WebApplicationFactory<Progr
 {
     public required string ListenUrl { get; init; }
 
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseSetting(WebHostDefaults.ServerUrlsKey, ListenUrl);
+        builder.UseKestrel();
+    }
+
     protected override IHost CreateHost(IHostBuilder builder)
     {
-        builder.ConfigureWebHost(webBuilder =>
-        {
-            webBuilder.UseSetting(WebHostDefaults.ServerUrlsKey, ListenUrl);
-            webBuilder.UseKestrel();
-        });
-
         var host = builder.Build();
         host.Start();
         return host;
