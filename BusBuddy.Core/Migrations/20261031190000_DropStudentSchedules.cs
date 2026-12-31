@@ -7,8 +7,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace BusBuddy.Core.Migrations;
 
 /// <summary>
-/// Attendance / student-on-schedule rows are out of product scope (#109).
-/// Clerk roster assignment stays on Student.AmRouteId / PmRouteId.
+/// Originally dropped <c>StudentSchedules</c> (#109). Lamar RE-2 production retains the table;
+/// migration id is kept so history matches databases that recorded it without executing a drop.
 /// </summary>
 [DbContext(typeof(BusBuddyDbContext))]
 [Migration("20261031190000_DropStudentSchedules")]
@@ -16,11 +16,11 @@ public partial class DropStudentSchedules : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
-        migrationBuilder.DropTable(name: "StudentSchedules");
+        // Intentional no-op: owner decision to keep StudentSchedules on live Postgres.
     }
 
     protected override void Down(MigrationBuilder migrationBuilder)
     {
-        // Intentionally empty: do not recreate the attendance table.
+        // Intentional no-op: do not drop or recreate the table from this migration.
     }
 }

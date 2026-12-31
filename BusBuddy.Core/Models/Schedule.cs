@@ -88,6 +88,8 @@ public class Schedule : ITenantOwned
     public virtual Route Route { get; set; } = null!;
     public virtual Driver Driver { get; set; } = null!;
 
+    public virtual ICollection<StudentSchedule> StudentSchedules { get; set; } = new List<StudentSchedule>();
+
     // Computed properties for sports trip functionality
     [NotMapped]
     public bool IsSportsTrip => !string.IsNullOrEmpty(SportsCategory) && SportsCategory != "Activity";
