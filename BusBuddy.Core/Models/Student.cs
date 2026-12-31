@@ -358,6 +358,8 @@ public class Student : INotifyPropertyChanged, ITenantOwned
     [ForeignKey("RouteAssignmentId")]
     public RouteAssignment? RouteAssignment { get; set; }
 
+    public virtual ICollection<StudentSchedule> StudentSchedules { get; set; } = new List<StudentSchedule>();
+
     [NotMapped]
     public string FullAddress => string.Join(", ", new[] { HomeAddress, City, State, Zip }.Where(s => !string.IsNullOrWhiteSpace(s))!);
 
