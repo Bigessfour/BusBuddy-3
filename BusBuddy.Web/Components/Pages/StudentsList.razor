@@ -1,15 +1,18 @@
-@page "/t/lamar-re2/students"
+@page "/t/{TenantSlug}/students"
 @rendermode InteractiveServer
 @attribute [Authorize]
 @using BusBuddy.Core.Data
 @using BusBuddy.Core.Models
+@using BusBuddy.Web.Services
 @inject BusBuddyDbContext Db
+@inject TenantBindingService TenantBinding
+@inject ScopedTenantContext TenantContext
 
 <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
     <div class="flex-1 max-w-md">
         <SfTextBox @bind-Value="_search" Placeholder="Search by number, grade, or school" Input="OnSearchInput" />
     </div>
-    <p class="text-sm text-slate-500">Read-only list · tenant scoped</p>
+    <p class="text-sm text-slate-500">Read-only list · tenant scoped · <span data-testid="student-row-count">@_rows.Count</span> loaded</p>
 </div>
 
 <SfGrid TValue="StudentRow" DataSource="_rows" AllowPaging="true" AllowSorting="true" Height="auto">
@@ -24,10 +27,45 @@
 </SfGrid>
 
 @code {
+    [Parameter] public string TenantSlug { get; set; } = string.Empty;
+
     private string _search = string.Empty;
     private List<StudentRow> _rows = new();
 
-    protected override async Task OnInitializedAsync() => await ReloadAsync();
+    protected override async Task OnParametersSetAsync()
+    {
+        var slug = TenantSlug;
+        if (string.IsNullOrWhiteSpace(slug))
+        {
+            _rows = new();
+            return;
+        }
+
+        if (!await TenantBinding.TryBindAuthenticatedMemberAsync(slug))
+        {
+            if (IsNavigationStale(slug, expectedTenantId: null, expectedBindGeneration: null))
+            {
+                return;
+            }
+
+            _rows = new();
+            return;
+        }
+
+        if (TenantContext.TenantId is not Guid tenantId)
+        {
+            _rows = new();
+            return;
+        }
+
+        var bindGeneration = TenantContext.BindGeneration;
+        if (IsNavigationStale(slug, tenantId, bindGeneration))
+        {
+            return;
+        }
+
+        await ReloadForNavigationAsync(slug, tenantId, bindGeneration);
+    }
 
     private async Task OnSearchInput(InputEventArgs args)
     {
@@ -35,7 +73,23 @@
         await ReloadAsync();
     }
 
+    private async Task ReloadForNavigationAsync(string slug, Guid tenantId, int bindGeneration)
+    {
+        var items = await QueryStudentRowsAsync();
+        if (IsNavigationStale(slug, tenantId, bindGeneration))
+        {
+            return;
+        }
+
+        _rows = items;
+    }
+
     private async Task ReloadAsync()
+    {
+        _rows = await QueryStudentRowsAsync();
+    }
+
+    private async Task<List<StudentRow>> QueryStudentRowsAsync()
     {
         var query = Db.Students.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(_search))
@@ -60,8 +114,13 @@
             })
             .ToListAsync();
 
-        _rows = items;
+        return items;
     }
+
+    private bool IsNavigationStale(string slug, Guid? expectedTenantId, int? expectedBindGeneration) =>
+        !string.Equals(TenantSlug, slug, StringComparison.OrdinalIgnoreCase)
+        || (expectedTenantId is Guid id && TenantContext.TenantId != id)
+        || (expectedBindGeneration is int gen && TenantContext.BindGeneration != gen);
 
     private sealed class StudentRow
     {

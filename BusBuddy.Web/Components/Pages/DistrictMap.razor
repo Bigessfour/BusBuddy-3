@@ -1,10 +1,16 @@
-@page "/t/lamar-re2/map"
+@page "/t/{TenantSlug}/map"
 @rendermode InteractiveServer
 @attribute [Authorize]
+@using BusBuddy.Web.Services
 @inject IConfiguration Config
+@inject TenantBindingService TenantBinding
 
 <h2 class="mb-3 text-lg font-semibold text-slate-900 dark:text-white">District map</h2>
 <BusBuddy.Web.Components.Map.MapboxMap CssClass="h-[480px] w-full rounded-xl border border-slate-200 dark:border-slate-800" />
 
 @code {
+    [Parameter] public string TenantSlug { get; set; } = string.Empty;
+
+    protected override async Task OnParametersSetAsync() =>
+        await TenantBinding.TryBindAuthenticatedMemberAsync(TenantSlug);
 }

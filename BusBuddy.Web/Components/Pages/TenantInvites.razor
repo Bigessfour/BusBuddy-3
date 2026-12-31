@@ -1,4 +1,4 @@
-@page "/t/lamar-re2/invites"
+@page "/t/{TenantSlug}/invites"
 @rendermode InteractiveServer
 @attribute [Authorize]
 @using BusBuddy.Core.Identity
@@ -8,6 +8,8 @@
 @using System.Security.Claims
 @inject InviteService Invites
 @inject TenantAuthorizationService TenantAuth
+@inject TenantBindingService TenantBinding
+@inject ScopedTenantContext TenantContext
 @inject AuthenticationStateProvider AuthState
 @inject NavigationManager Navigation
 
@@ -78,8 +80,9 @@ else
 }
 
 @code {
-    private static readonly Guid LamarTenantId = TenantIds.LamarRe2;
+    [Parameter] public string TenantSlug { get; set; } = string.Empty;
 
+    private Guid _tenantId;
     private bool _authorized;
     private string? _userId;
     private string? _createError;
@@ -95,24 +98,85 @@ else
         new("Fleet maintenance", TenantRole.FleetMaintenance),
     ];
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnParametersSetAsync()
     {
-        _authorized = await TenantAuth.CanManageInvitesAsync(LamarTenantId);
-        if (!_authorized)
+        var slug = TenantSlug;
+        _lastInviteLink = null;
+        _createError = null;
+
+        if (string.IsNullOrWhiteSpace(slug))
+        {
+            _authorized = false;
+            _rows = new();
+            return;
+        }
+
+        if (!await TenantBinding.TryBindAuthenticatedMemberAsync(slug)
+            || TenantContext.TenantId is not Guid tenantId)
+        {
+            if (IsNavigationStale(slug, expectedTenantId: null, expectedBindGeneration: null))
+            {
+                return;
+            }
+
+            _authorized = false;
+            _rows = new();
+            return;
+        }
+
+        var bindGeneration = TenantContext.BindGeneration;
+        if (IsNavigationStale(slug, tenantId, bindGeneration))
         {
             return;
         }
 
+        var authorized = await TenantAuth.CanManageInvitesAsync(tenantId);
+        if (IsNavigationStale(slug, tenantId, bindGeneration))
+        {
+            return;
+        }
+
+        _tenantId = tenantId;
+        _authorized = authorized;
+        if (!_authorized)
+        {
+            _rows = new();
+            return;
+        }
+
         var state = await AuthState.GetAuthenticationStateAsync();
+        if (IsNavigationStale(slug, tenantId, bindGeneration))
+        {
+            return;
+        }
+
         _userId = state.User.FindFirstValue(ClaimTypes.NameIdentifier);
-        await ReloadAsync();
+        var rows = await LoadInviteRowsAsync(tenantId);
+        if (IsNavigationStale(slug, tenantId, bindGeneration))
+        {
+            return;
+        }
+
+        _rows = rows;
     }
 
-    private async Task ReloadAsync()
+    private bool IsNavigationStale(string slug, Guid? expectedTenantId, int? expectedBindGeneration) =>
+        !string.Equals(TenantSlug, slug, StringComparison.OrdinalIgnoreCase)
+        || (expectedTenantId is Guid id && TenantContext.TenantId != id)
+        || (expectedBindGeneration is int gen && TenantContext.BindGeneration != gen);
+
+    private Task ReloadAsync() => ReloadAsync(_tenantId);
+
+    private async Task ReloadAsync(Guid tenantId)
     {
-        var invites = await Invites.ListInvitesForTenantAsync(LamarTenantId);
+        _rows = await LoadInviteRowsAsync(tenantId);
+    }
+
+    private async Task<List<InviteRow>> LoadInviteRowsAsync(Guid tenantId)
+    {
+        var invites = await Invites.ListInvitesForTenantAsync(tenantId);
         var now = DateTimeOffset.UtcNow;
-        _rows = invites.Select(i => new InviteRow
+        return invites.Select(i => new InviteRow
         {
             Id = i.Id,
             Email = i.Email,
@@ -129,6 +193,12 @@ else
     {
         _createError = null;
         _lastInviteLink = null;
+        if (await TryResolveInviteAdminTenantAsync() is not Guid tenantId)
+        {
+            _createError = "Not authorized to manage invites for this district.";
+            return;
+        }
+
         if (string.IsNullOrEmpty(_userId))
         {
             _createError = "Sign in required.";
@@ -137,19 +207,45 @@ else
 
         var invite = await Invites.CreateInviteAsync(
             _create.Email,
-            LamarTenantId,
+            tenantId,
             _create.Role,
             _userId);
         var baseUri = Navigation.BaseUri.TrimEnd('/');
         _lastInviteLink = $"{baseUri}/account/accept-invite?token={Uri.EscapeDataString(invite.Token)}";
         _create.Email = string.Empty;
-        await ReloadAsync();
+        await ReloadAsync(tenantId);
     }
 
     private async Task RevokeAsync(Guid id)
     {
-        await Invites.RevokeInviteAsync(id, LamarTenantId);
-        await ReloadAsync();
+        if (await TryResolveInviteAdminTenantAsync() is not Guid tenantId)
+        {
+            return;
+        }
+
+        await Invites.RevokeInviteAsync(id, tenantId);
+        await ReloadAsync(tenantId);
+    }
+
+    private async Task<Guid?> TryResolveInviteAdminTenantAsync()
+    {
+        if (string.IsNullOrWhiteSpace(TenantSlug))
+        {
+            return null;
+        }
+
+        if (!await TenantBinding.TryBindAuthenticatedMemberAsync(TenantSlug)
+            || TenantContext.TenantId is not Guid tenantId)
+        {
+            return null;
+        }
+
+        if (!await TenantAuth.CanManageInvitesAsync(tenantId))
+        {
+            return null;
+        }
+
+        return tenantId;
     }
 
     private sealed class CreateInviteModel
