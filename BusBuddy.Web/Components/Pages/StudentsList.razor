@@ -43,7 +43,7 @@
 
         if (!await TenantBinding.TryBindAuthenticatedMemberAsync(slug))
         {
-            if (IsStale(slug, bindGeneration: null))
+            if (IsNavigationStale(slug, expectedTenantId: null))
             {
                 return;
             }
@@ -52,13 +52,18 @@
             return;
         }
 
-        var bindGeneration = TenantContext.BindGeneration;
-        if (IsStale(slug, bindGeneration))
+        if (TenantContext.TenantId is not Guid tenantId)
+        {
+            _rows = new();
+            return;
+        }
+
+        if (IsNavigationStale(slug, tenantId))
         {
             return;
         }
 
-        await ReloadForNavigationAsync(slug, bindGeneration);
+        await ReloadForNavigationAsync(slug, tenantId);
     }
 
     private async Task OnSearchInput(InputEventArgs args)
@@ -67,10 +72,10 @@
         await ReloadAsync();
     }
 
-    private async Task ReloadForNavigationAsync(string slug, int bindGeneration)
+    private async Task ReloadForNavigationAsync(string slug, Guid tenantId)
     {
         var items = await QueryStudentRowsAsync();
-        if (IsStale(slug, bindGeneration))
+        if (IsNavigationStale(slug, tenantId))
         {
             return;
         }
@@ -111,9 +116,9 @@
         return items;
     }
 
-    private bool IsStale(string slug, int? bindGeneration) =>
+    private bool IsNavigationStale(string slug, Guid? expectedTenantId) =>
         !string.Equals(TenantSlug, slug, StringComparison.OrdinalIgnoreCase)
-        || (bindGeneration is int gen && TenantContext.BindGeneration != gen);
+        || (expectedTenantId is Guid id && TenantContext.TenantId != id);
 
     private sealed class StudentRow
     {
