@@ -120,15 +120,20 @@ public sealed class BlazorAuthFlowIntegrationTests
         Directory.CreateDirectory(dataProtectionDir);
         Environment.SetEnvironmentVariable("BUSBUDDY_DATA_PROTECTION_KEYS_PATH", dataProtectionDir);
 
+        var listenPort = Random.Shared.Next(5500, 64000);
+        var baseAddress = $"http://127.0.0.1:{listenPort}";
+
         await using var factory = new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
             {
                 builder.UseSetting("ConnectionStrings:BusBuddy", connectionString);
                 builder.UseSetting("BusBuddy:DataProtectionKeysPath", dataProtectionDir);
                 builder.UseSetting("BusBuddy:UseHttpsRedirection", "false");
+                builder.UseUrls(baseAddress);
+                builder.ConfigureKestrel(options => options.ListenLocalhost(listenPort));
             });
 
-        var baseAddress = factory.Server.BaseAddress.ToString().TrimEnd('/');
+        _ = factory.CreateClient();
 
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
