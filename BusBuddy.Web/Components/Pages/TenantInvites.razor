@@ -114,7 +114,7 @@ else
         if (!await TenantBinding.TryBindAuthenticatedMemberAsync(slug)
             || TenantContext.TenantId is not Guid tenantId)
         {
-            if (IsNavigationStale(slug, expectedTenantId: null))
+            if (IsNavigationStale(slug, expectedTenantId: null, expectedBindGeneration: null))
             {
                 return;
             }
@@ -124,13 +124,14 @@ else
             return;
         }
 
-        if (IsNavigationStale(slug, tenantId))
+        var bindGeneration = TenantContext.BindGeneration;
+        if (IsNavigationStale(slug, tenantId, bindGeneration))
         {
             return;
         }
 
         var authorized = await TenantAuth.CanManageInvitesAsync(tenantId);
-        if (IsNavigationStale(slug, tenantId))
+        if (IsNavigationStale(slug, tenantId, bindGeneration))
         {
             return;
         }
@@ -144,14 +145,14 @@ else
         }
 
         var state = await AuthState.GetAuthenticationStateAsync();
-        if (IsNavigationStale(slug, tenantId))
+        if (IsNavigationStale(slug, tenantId, bindGeneration))
         {
             return;
         }
 
         _userId = state.User.FindFirstValue(ClaimTypes.NameIdentifier);
         var rows = await LoadInviteRowsAsync(tenantId);
-        if (IsNavigationStale(slug, tenantId))
+        if (IsNavigationStale(slug, tenantId, bindGeneration))
         {
             return;
         }
@@ -159,9 +160,10 @@ else
         _rows = rows;
     }
 
-    private bool IsNavigationStale(string slug, Guid? expectedTenantId) =>
+    private bool IsNavigationStale(string slug, Guid? expectedTenantId, int? expectedBindGeneration) =>
         !string.Equals(TenantSlug, slug, StringComparison.OrdinalIgnoreCase)
-        || (expectedTenantId is Guid id && TenantContext.TenantId != id);
+        || (expectedTenantId is Guid id && TenantContext.TenantId != id)
+        || (expectedBindGeneration is int gen && TenantContext.BindGeneration != gen);
 
     private Task ReloadAsync() => ReloadAsync(_tenantId);
 
