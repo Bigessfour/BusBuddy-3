@@ -98,4 +98,50 @@ public sealed class BootstrapAdminTests
 
         result.Should().Be(BootstrapAdminResult.SkippedTenantHasMembers);
     }
+
+    [Test]
+    public async Task TrySeed_repairs_orphan_user_without_membership()
+    {
+        var dbName = Guid.NewGuid().ToString();
+        var options = new DbContextOptionsBuilder<BusBuddyDbContext>()
+            .UseInMemoryDatabase(dbName)
+            .Options;
+        BusBuddyDbContext.SkipGlobalSeedData = true;
+
+        BusBuddyDbContext Factory() => new(options, LegacyTenantContext.Instance);
+
+        var services = new ServiceCollection();
+        services.AddSingleton<Func<BusBuddyDbContext>>(Factory);
+        services.AddDbContext<BusBuddyDbContext>(o => o.UseInMemoryDatabase(dbName));
+        services.AddDataProtection();
+        services
+            .AddIdentityCore<ApplicationUser>(opt => opt.Password.RequireDigit = false)
+            .AddEntityFrameworkStores<BusBuddyDbContext>()
+            .AddDefaultTokenProviders();
+
+        await using var sp = services.BuildServiceProvider();
+        var userManager = sp.GetRequiredService<UserManager<ApplicationUser>>();
+        await using (var seed = Factory())
+        {
+            seed.Tenants.Add(new Tenant { Id = TenantIds.LamarRe2, Slug = "lamar-re2", Name = "Lamar", Status = "Active" });
+            await seed.SaveChangesAsync();
+        }
+
+        var orphan = new ApplicationUser { UserName = "admin@example.com", Email = "admin@example.com", EmailConfirmed = true };
+        await userManager.CreateAsync(orphan, "Str0ngPass!");
+
+        var result = await BootstrapAdminSeeder.TrySeedAsync(
+            Factory,
+            userManager,
+            "admin@example.com",
+            "Str0ngPass!",
+            "lamar-re2");
+
+        result.Should().Be(BootstrapAdminResult.MembershipRepaired);
+
+        await using var verify = Factory();
+        var membership = await verify.TenantMemberships.SingleAsync();
+        membership.UserId.Should().Be(orphan.Id);
+        membership.Role.Should().Be(TenantRole.DistrictAdmin);
+    }
 }

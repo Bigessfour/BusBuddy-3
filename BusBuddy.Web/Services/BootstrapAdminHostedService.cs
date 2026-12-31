@@ -46,6 +46,15 @@ public sealed class BootstrapAdminHostedService(
             case BootstrapAdminResult.SkippedUserExists:
                 logger.LogWarning("Bootstrap admin skipped: bootstrap email already exists.");
                 break;
+            case BootstrapAdminResult.SkippedDatabaseNotReady:
+                logger.LogInformation(
+                    "Bootstrap admin skipped: database schema not ready (run migrations / efbundle first).");
+                break;
+            case BootstrapAdminResult.MembershipRepaired:
+                logger.LogInformation(
+                    "Bootstrap attached DistrictAdmin membership for existing user on tenant {Slug}.",
+                    slug);
+                break;
             case BootstrapAdminResult.FailedIdentityErrors:
                 logger.LogError("Bootstrap admin failed: identity validation errors.");
                 break;
