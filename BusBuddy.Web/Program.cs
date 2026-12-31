@@ -1,0 +1,120 @@
+using BusBuddy.Core.Authentication;
+using BusBuddy.Core.Data;
+using BusBuddy.Core.Utilities;
+using BusBuddy.Core.Identity;
+using BusBuddy.Core.MultiTenancy;
+using BusBuddy.Web.Components;
+using BusBuddy.Web.Services;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.AI;
+using Serilog;
+using Syncfusion.Blazor;
+using Syncfusion.Licensing;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var syncfusionLicense = builder.Configuration["SYNCFUSION_BUS_BUDDY"]
+    ?? Environment.GetEnvironmentVariable("SYNCFUSION_BUS_BUDDY");
+if (string.IsNullOrWhiteSpace(syncfusionLicense))
+{
+    throw new InvalidOperationException("SYNCFUSION_BUS_BUDDY is required.");
+}
+
+SyncfusionLicenseProvider.RegisterLicense(syncfusionLicense);
+
+builder.Host.UseSerilog((ctx, cfg) => cfg
+    .ReadFrom.Configuration(ctx.Configuration)
+    .Filter.With<StudentNameLogFilter>()
+    .Enrich.FromLogContext());
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+});
+
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ScopedTenantContext>();
+builder.Services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<ScopedTenantContext>());
+builder.Services.AddScoped<IBusBuddyAuthentication, IdentityBusBuddyAuthentication>();
+builder.Services.AddScoped<InviteService>();
+
+builder.Services.Configure<IdentityOptions>(options =>
+{
+    options.SignIn.RequireConfirmedAccount = false;
+    options.User.RequireUniqueEmail = true;
+    options.Lockout.MaxFailedAccessAttempts = 5;
+});
+
+var connectionString = builder.Configuration.GetConnectionString("BusBuddy")
+    ?? Environment.GetEnvironmentVariable("BUSBUDDY_CONNECTION")
+    ?? throw new InvalidOperationException("Database connection string BusBuddy or BUSBUDDY_CONNECTION is required.");
+
+builder.Services.AddSingleton(new BusBuddyConnectionString(connectionString));
+
+builder.Services.AddScoped<Func<BusBuddyDbContext>>(sp => () =>
+{
+    var cs = sp.GetRequiredService<BusBuddyConnectionString>();
+    var optionsBuilder = new DbContextOptionsBuilder<BusBuddyDbContext>();
+    optionsBuilder.UseBusBuddyPostgres(cs.Value);
+    return new BusBuddyDbContext(optionsBuilder.Options, LegacyTenantContext.Instance);
+});
+
+builder.Services.AddScoped<BusBuddyDbContext>(sp =>
+{
+    var tenant = sp.GetRequiredService<ScopedTenantContext>();
+    var cs = sp.GetRequiredService<BusBuddyConnectionString>();
+    var optionsBuilder = new DbContextOptionsBuilder<BusBuddyDbContext>();
+    optionsBuilder.UseBusBuddyPostgres(cs.Value);
+    return new BusBuddyDbContext(optionsBuilder.Options, tenant);
+});
+
+builder.Services
+    .AddIdentity<ApplicationUser, IdentityRole>(options => { })
+    .AddEntityFrameworkStores<BusBuddyDbContext>()
+    .AddDefaultTokenProviders();
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.LoginPath = "/account/signin";
+    options.AccessDeniedPath = "/account/access-denied";
+});
+
+builder.Services.AddAuthentication();
+builder.Services.AddAuthorization();
+builder.Services.AddCascadingAuthenticationState();
+
+builder.Services.AddSingleton<IChatClient, DisabledChatClient>();
+builder.Services.AddSyncfusionBlazor();
+
+builder.Services.AddRazorComponents()
+    .AddInteractiveServerComponents();
+
+builder.Services.AddAntiforgery();
+
+var app = builder.Build();
+
+app.UseSerilogRequestLogging(options =>
+{
+    options.MessageTemplate = "HTTP {RequestMethod} {RequestPath} responded {StatusCode}";
+});
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Error", createScopeForErrors: true);
+    app.UseHsts();
+}
+
+app.UseForwardedHeaders();
+app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseMiddleware<TenantResolutionMiddleware>();
+app.UseAuthorization();
+app.UseAntiforgery();
+
+app.MapStaticAssets();
+app.MapRazorComponents<App>()
+    .AddInteractiveServerRenderMode();
+
+app.Run();

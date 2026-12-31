@@ -1,0 +1,34 @@
+name: Blazor Linux CI
+
+on:
+  pull_request:
+    paths:
+      - "BusBuddy.Web/**"
+      - "BusBuddy.Web.Tests/**"
+      - "BusBuddy.Core/**"
+      - "global.json"
+      - "Directory.Build.props"
+      - ".github/workflows/blazor-linux.yml"
+  workflow_dispatch:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore
+        run: dotnet restore BusBuddy.Web/BusBuddy.Web.csproj
+
+      - name: Build
+        run: dotnet build BusBuddy.Web/BusBuddy.Web.csproj -c Release --no-restore
+
+      - name: Test
+        env:
+          SYNCFUSION_BUS_BUDDY: "ci-placeholder-not-a-real-license"
+        run: dotnet test BusBuddy.Web.Tests/BusBuddy.Web.Tests.csproj -c Release

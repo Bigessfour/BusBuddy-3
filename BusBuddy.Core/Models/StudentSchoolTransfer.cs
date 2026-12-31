@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using BusBuddy.Core.MultiTenancy;
 
 namespace BusBuddy.Core.Models;
 
@@ -8,8 +9,12 @@ namespace BusBuddy.Core.Models;
 /// Used to plan home→school routes when a student attends a school other than their neighborhood campus.
 /// </summary>
 [Table("StudentSchoolTransfers")]
-public class StudentSchoolTransfer
+public class StudentSchoolTransfer : ITenantOwned
 {
+    /// <summary>District tenant scope (Blazor multi-tenancy).</summary>
+    public Guid TenantId { get; set; }
+
+
     [Key]
     public int TransferId { get; set; }
 

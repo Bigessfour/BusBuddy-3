@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using BusBuddy.Core.MultiTenancy;
 
 namespace BusBuddy.Core.Models;
 
@@ -13,8 +14,12 @@ namespace BusBuddy.Core.Models;
     "Naming",
     "CA1711:Identifiers should not have incorrect suffix",
     Justification = "Domain term from specs/routes.md: rider exception.")]
-public class RouteRiderException
+public class RouteRiderException : ITenantOwned
 {
+    /// <summary>District tenant scope (Blazor multi-tenancy).</summary>
+    public Guid TenantId { get; set; }
+
+
     [Key]
     public int RouteRiderExceptionId { get; set; }
 

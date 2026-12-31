@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using BusBuddy.Core.MultiTenancy;
 
 namespace BusBuddy.Core.Models;
 
@@ -8,8 +9,12 @@ namespace BusBuddy.Core.Models;
 /// Supports maintenance predictions, route optimizations, and operational insights
 /// </summary>
 [Table("AIInsights")]
-public class AIInsight
+public class AIInsight : ITenantOwned
 {
+    /// <summary>District tenant scope (Blazor multi-tenancy).</summary>
+    public Guid TenantId { get; set; }
+
+
     [Key]
     public int InsightId { get; set; }
 

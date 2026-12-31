@@ -1,9 +1,14 @@
 using System.ComponentModel.DataAnnotations;
+using BusBuddy.Core.MultiTenancy;
 
 namespace BusBuddy.Core.Models
 {
-    public class ActivityLog
-    {
+    public class ActivityLog : ITenantOwned
+{
+    /// <summary>District tenant scope (Blazor multi-tenancy).</summary>
+    public Guid TenantId { get; set; }
+
+
         public int Id { get; set; }
 
         public DateTime Timestamp { get; set; }

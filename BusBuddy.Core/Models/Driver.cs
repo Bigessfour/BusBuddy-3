@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using BusBuddy.Core.MultiTenancy;
 
 namespace BusBuddy.Core.Models;
 
@@ -11,8 +12,12 @@ namespace BusBuddy.Core.Models;
 /// Enhanced for Syncfusion data binding with INotifyPropertyChanged support
 /// </summary>
 [Table("Drivers")]
-public class Driver : INotifyPropertyChanged
+public class Driver : INotifyPropertyChanged, ITenantOwned
 {
+    /// <summary>District tenant scope (Blazor multi-tenancy).</summary>
+    public Guid TenantId { get; set; }
+
+
     private string _driverName = string.Empty;
     private string? _driverPhone;
     private string? _driverEmail;

@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: busbuddy-dev-db
+    environment:
+      POSTGRES_USER: busbuddy_app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme-local-only}
+      POSTGRES_DB: busbuddy_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - busbuddy_dev_pgdata:/var/lib/postgresql/data
+
+volumes:
+  busbuddy_dev_pgdata:

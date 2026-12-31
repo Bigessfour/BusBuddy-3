@@ -1,0 +1,38 @@
+@inject IConfiguration Configuration
+@inject IJSRuntime Js
+@implements IAsyncDisposable
+
+<div id="@_elementId" class="@CssClass"></div>
+
+@code {
+    [Parameter] public string CssClass { get; set; } = "h-96 w-full";
+
+    private readonly string _elementId = $"map-{Guid.NewGuid():N}";
+    private IJSObjectReference? _module;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        var token = Configuration["Mapbox:AccessToken"]
+            ?? Environment.GetEnvironmentVariable("MAPBOX_TOKEN");
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return;
+        }
+
+        _module = await Js.InvokeAsync<IJSObjectReference>("import", "./js/mapboxInterop.js");
+        await _module.InvokeVoidAsync("initMap", _elementId, token, -102.621, 38.085, 12);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is not null)
+        {
+            await _module.DisposeAsync();
+        }
+    }
+}
