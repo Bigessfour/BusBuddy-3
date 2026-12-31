@@ -11,6 +11,7 @@ RUN dotnet publish BusBuddy.Web/BusBuddy.Web.csproj -c Release -o /app/publish /
 
 RUN dotnet tool install --global dotnet-ef --version 10.0.1
 ENV PATH="/root/.dotnet/tools:${PATH}"
+RUN dotnet restore BusBuddy.Core/BusBuddy.Core.csproj --framework net10.0 -r linux-x64
 RUN dotnet ef migrations bundle \
     --project BusBuddy.Core/BusBuddy.Core.csproj \
     --startup-project BusBuddy.Core/BusBuddy.Core.csproj \
