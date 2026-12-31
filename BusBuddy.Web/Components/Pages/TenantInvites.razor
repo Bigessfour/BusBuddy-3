@@ -191,7 +191,7 @@ else
     {
         _createError = null;
         _lastInviteLink = null;
-        if (!await TryResolveInviteAdminTenantAsync() is { } tenantId)
+        if (await TryResolveInviteAdminTenantAsync() is not Guid tenantId)
         {
             _createError = "Not authorized to manage invites for this district.";
             return;
@@ -216,7 +216,7 @@ else
 
     private async Task RevokeAsync(Guid id)
     {
-        if (!await TryResolveInviteAdminTenantAsync() is { } tenantId)
+        if (await TryResolveInviteAdminTenantAsync() is not Guid tenantId)
         {
             return;
         }
